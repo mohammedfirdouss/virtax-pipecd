@@ -11,6 +11,10 @@ The repository also contains a Go client for the virtax API. virtax has no offic
 
 Built for the [virtax holiday hackathon](https://virtax.dev/hackathon/) (21 Dec 2026 – 2 Jan 2027).
 
+![PipeCD stopping a release: VIRTAX_REHEARSE ran v2's migration on a copy of the live ledger and it failed, so the main port never moved](docs/evidence/screenshots/b-v2-rehearse-failed.png)
+
+*A real deployment in PipeCD. The rehearsal ran v2's migration on a copy of production data, the migration failed on old rows, and the release stopped before any user traffic moved.*
+
 ## The problem
 
 A release can pass every test and still break in production, because production data is not test data. A migration that works on fixtures can fail on rows written years ago.
@@ -82,6 +86,19 @@ All six stages ran through PipeCD on a real virtax 0.1.27 cluster on 30 Dec 2026
 | Restore an earlier release from a kept point and re-route the main port | **272 ms** (208 ms to start the machine, 2 ms to re-route) |
 | Dress rehearsal: migrate, then start the new version on the copy and send 2 requests | 5.6–5.7 s (integration test); 6 s in the PipeCD run |
 | Error-rate canary: from the canary port routing to the failing check | 2 s (2 checks, 20 probe requests) |
+
+### Screenshots from the run
+
+All screenshots are from the real cluster, taken in the PipeCD UI.
+
+| | |
+| --- | --- |
+| ![v2.1 canary failing on memory](docs/evidence/screenshots/c-v2.1-canary-failed.png) | ![v2.4 dress rehearsal failing on GET /receipts](docs/evidence/screenshots/f-v2.4-dress-rehearsal-failed.png) |
+| **Canary (v2.1).** Memory climbs past the 200 MiB limit at check 7, and the canary is removed. | **Dress rehearsal (v2.4).** The migration passes, but `GET /receipts` answers 500 on the migrated live rows. |
+| ![v2.5 error-rate canary failing](docs/evidence/screenshots/g-v2.5-error-rate-failed.png) | ![v2.3 rolled back from its point in 272 ms](docs/evidence/screenshots/e-v2.3-rollback-restore.png) |
+| **Error-rate canary (v2.5).** 4 of 20 requests fail, which is over the 5% limit. | **Rollback (v2.3).** v2.2 is restored from its point, and the main port moves back in 272 ms. |
+| ![v2.2 restored with VIRTAX_RESTORE](docs/evidence/screenshots/h-restore.png) | ![PipeCD deployments list](docs/evidence/screenshots/pipecd-deployments-2.png) |
+| **Restore.** An earlier release (v2.2) is brought back from its kept point. | **Every deployment** from the run, as listed in PipeCD. |
 
 [`docs/evidence.md`](docs/evidence.md) has the method behind each number, every stage log, and 30 screenshots of the PipeCD UI and `vx` output.
 
