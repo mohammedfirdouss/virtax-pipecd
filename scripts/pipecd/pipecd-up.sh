@@ -3,9 +3,11 @@
 # Expects ~/pipecd-cp/bin/cpinit (built from cpinit.go), ~/piped/{pipedv1,virtax-plugin,waitapproval}
 # (pipedv1 and waitapproval built from the pipecd v0.57.0 tag with Go 1.26.2), and
 # ~/pipecd-cp/envoy/envoy-config.yaml (envoy-config.yaml here, from pipecd's quickstart).
+# ADDR: the host address virtax listens on (as for scripts/cluster-setup.sh).
 # REGISTRY_CREDENTIAL: id from scripts/cluster-setup.sh.
 # Safe to re-run: secrets, the piped registration and the git repo are kept.
 set -euo pipefail
+ADDR=${ADDR:?set ADDR to the host address virtax listens on}
 CP=$HOME/pipecd-cp P=$HOME/piped V=v0.57.0 PROJECT=virtax
 cd "$CP"; chmod -R a+rX envoy; umask 077; mkdir -p secret
 
@@ -88,7 +90,7 @@ spec:
   plugins:
     virtax:
       name: paylane
-      image: 10.33.143.191:5000/paylane:v1
+      image: @ADDR@:5000/paylane:v1
       port: 8080
       cpus: 1
       memoryMiB: 512
@@ -104,6 +106,7 @@ spec:
         interval: 2s
         maxMemoryMiB: 200
 EOF
+  sed -i "s/@ADDR@/$ADDR/" ~/apps/paylane/app.pipecd.yaml
   git -C ~/apps add -A && git -C ~/apps -c user.name=pipecd -c user.email=pipecd@localhost commit -qm "Add paylane" && git -C ~/apps push -q origin main
 fi
 
@@ -125,7 +128,7 @@ spec:
       deployTargets:
         - name: virtax
           config:
-            address: 10.33.143.191:7400
+            address: $ADDR:7400
             plaintext: true
             apiKeyEnv: VIRTAX_API_KEY
             network: paylane

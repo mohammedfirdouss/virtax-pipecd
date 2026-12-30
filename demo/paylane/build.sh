@@ -1,5 +1,5 @@
 #!/bin/sh
-# Builds the four PayLane releases and pushes them to REGISTRY (default: the
+# Builds the five PayLane releases and pushes them to REGISTRY (default: the
 # cluster's registry, as the machine it runs on reaches it).
 set -eu
 cd "$(dirname "$0")"
