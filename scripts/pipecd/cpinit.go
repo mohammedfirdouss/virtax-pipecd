@@ -2,8 +2,7 @@
 
 // Build inside a pipecd v0.57.0 checkout (it uses pipecd's internal packages):
 //
-//	mkdir -p $PIPECD/cmd/cpinit && cp cpinit.go $PIPECD/cmd/cpinit/main.go
-//	cd $PIPECD && GOTOOLCHAIN=go1.26.2 GOOS=linux GOARCH=amd64 go build -o cpinit ./cmd/cpinit
+//	cp cpinit.go $PIPECD/ && cd $PIPECD && GOTOOLCHAIN=go1.26.2 GOOS=linux GOARCH=amd64 go build -o cpinit cpinit.go
 
 // cpinit: bootstrap helper for a local PipeCD control plane.
 //
@@ -12,6 +11,7 @@
 //	  logs in as static admin, registers a piped and an API key,
 //	  writes OUTDIR/{piped-id,piped-key,api-key} (0600).
 //	cpinit addapp ADDR PROJECT USER PWFILE PIPED_ID NAME APP_DIR
+//	cpinit delapp ADDR PROJECT USER PWFILE APP_ID
 //	  registers a pipedv1 app from repo "apps" with deploy target virtax/virtax
 //	  (pipectl cannot set plugin deploy targets).
 package main
@@ -67,13 +67,18 @@ func main() {
 		ctx, ws := login(os.Args[2], os.Args[3], os.Args[4], os.Args[5])
 		r, err := ws.AddApplication(ctx, &webservice.AddApplicationRequest{
 			Name: os.Args[7], PipedId: os.Args[6],
-			GitPath:               &model.ApplicationGitPath{Repo: &model.ApplicationGitRepository{Id: "apps"}, Path: os.Args[8]},
+			GitPath:               &model.ApplicationGitPath{Repo: &model.ApplicationGitRepository{Id: "apps"}, Path: os.Args[8], ConfigFilename: "app.pipecd.yaml"},
 			DeployTargetsByPlugin: map[string]*model.DeployTargets{"virtax": {DeployTargets: []string{"virtax"}}},
 		})
 		if err != nil {
 			die(err)
 		}
 		fmt.Println("application id:", r.ApplicationId)
+	case "delapp":
+		ctx, ws := login(os.Args[2], os.Args[3], os.Args[4], os.Args[5])
+		if _, err := ws.DeleteApplication(ctx, &webservice.DeleteApplicationRequest{ApplicationId: os.Args[6]}); err != nil {
+			die(err)
+		}
 	}
 }
 

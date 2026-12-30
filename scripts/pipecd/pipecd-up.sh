@@ -92,8 +92,11 @@ spec:
       port: 8080
       cpus: 1
       memoryMiB: 512
+      data:
+        mountAt: /var/lib/paylane
+        sizeMiB: 64
       rehearse:
-        command: ["/next/usr/local/bin/paylane", "migrate"]
+        command: ["paylane", "migrate"]
         timeout: 2m
       canary:
         httpPath: /healthz
