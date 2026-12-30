@@ -46,6 +46,22 @@ type DataSpec struct {
 type RehearseSpec struct {
 	Command []string      `json:"command"`
 	Timeout unit.Duration `json:"timeout,omitempty"`
+	// Smoke, when set, starts the new version serving on the migrated copy,
+	// still on the sealed network, and sends it these requests.
+	Smoke []SmokeCheck `json:"smoke,omitempty"`
+}
+
+// SmokeCheck is one HTTP request sent to the rehearsed app on its port over
+// Inside/Tunnel, and what the answer must be.
+type SmokeCheck struct {
+	// Method of the request. Default GET.
+	Method string `json:"method,omitempty"`
+	// Path of the request, starting with /, with any query.
+	Path string `json:"path"`
+	// Status the answer must have. Default 200.
+	Status int `json:"status,omitempty"`
+	// Contains, when set, must appear in the answer's body.
+	Contains string `json:"contains,omitempty"`
 }
 
 // CanarySpec is what VIRTAX_CANARY checks on the new machine.
@@ -86,6 +102,17 @@ func (s *AppSpec) Validate() error {
 		}
 		if s.Data == nil {
 			errs = append(errs, errors.New("rehearse needs data.mountAt: it runs against a copy of the live data disk"))
+		}
+		for i, c := range r.Smoke {
+			if !strings.HasPrefix(c.Path, "/") {
+				errs = append(errs, fmt.Errorf("rehearse.smoke[%d].path must start with /, got %q", i, c.Path))
+			}
+			if c.Method != "" && !smokeMethods[c.Method] {
+				errs = append(errs, fmt.Errorf("rehearse.smoke[%d].method must be one of GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS, got %q", i, c.Method))
+			}
+			if c.Status != 0 && (c.Status < 100 || c.Status > 599) {
+				errs = append(errs, fmt.Errorf("rehearse.smoke[%d].status must be 100-599, got %d", i, c.Status))
+			}
 		}
 	}
 	if c := s.Canary; c != nil {
@@ -128,6 +155,22 @@ func (r *RehearseSpec) timeout() time.Duration {
 		return 5 * time.Minute
 	}
 	return r.Timeout.Duration()
+}
+
+var smokeMethods = map[string]bool{"GET": true, "HEAD": true, "POST": true, "PUT": true, "PATCH": true, "DELETE": true, "OPTIONS": true}
+
+func (c SmokeCheck) method() string {
+	if c.Method == "" {
+		return "GET"
+	}
+	return c.Method
+}
+
+func (c SmokeCheck) status() int {
+	if c.Status == 0 {
+		return 200
+	}
+	return c.Status
 }
 
 func (c *CanarySpec) duration() time.Duration {
