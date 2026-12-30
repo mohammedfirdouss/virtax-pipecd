@@ -299,7 +299,7 @@ func TestRehearseRunsNewImageOnCopyOfLiveData(t *testing.T) {
 				t.Fatalf("rehearsal boots %q, want the new image", img)
 			}
 			// Args must be set: virtax appends the image's CMD to a command given alone.
-			if run := oci.GetInside().GetRun(); strings.Join(run.GetCommand(), " ") != "sleep" || strings.Join(run.GetArgs(), " ") != "1000000000" {
+			if run := oci.GetInside().GetRun(); strings.Join(run.GetCommand(), " ") != "sleep" || strings.Join(run.GetArgs(), " ") != "1000000000" || run.GetStopSignal() != "KILL" {
 				t.Fatalf("rehearsal machine runs %v, want it idle", oci.GetInside().GetRun())
 			}
 			var net *vxmachinepb.NetDevice
