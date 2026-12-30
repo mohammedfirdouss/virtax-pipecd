@@ -1,0 +1,23 @@
+$ vx machine list
+ID                        NAME                      KIND  PHASE    CPUS  MEMORY   WORKER
+mch_38b5b7444aeb8a74fb8a  paylane-restore-b03801a8  oci   running  1     512 MiB  worker-0
+
+$ vx point list
+ID                        NAME                     MACHINE                   KIND  READY
+pnt_20e4d932e9b847037a06  paylane-before-b03801a8  mch_4c48bef37108eb1931e0  oci   yes
+
+$ vx disk list
+ID                        NAME                           SIZE    STATE   IMAGE
+dsk_4ff6ffd3c7909dfafc5b                                 10 GiB  frozen  10.33.143.191:5000/paylane:v2.2
+dsk_7e9f0cc5e27a589d4c73                                 64 MiB  frozen
+dsk_d356057d52734751adfc  paylane-restore-b03801a8-boot  10 GiB  ready   10.33.143.191:5000/paylane:v2.2
+dsk_c200682d038b1829b322  paylane-restore-b03801a8-data  64 MiB  ready
+
+$ vx port list
+ID                        NAME          ADDRESS                  TO                                  FROM
+prt_a7e6a9c25c7a6c08626b  paylane-main  10.33.143.191:31828/tcp  mch_38b5b7444aeb8a74fb8a:eth0:8080  everyone
+
+$ vx network list
+ID                        NAME     CONNECTED  LEARNED
+net_b0d433f8ca0f2d3066b7  paylane
+14:19:44
