@@ -127,9 +127,38 @@ Then, from a checkout of this repo:
 
 3. Register the app with `cpinit addapp`. The usage is at the top of [`scripts/pipecd/cpinit.go`](scripts/pipecd/cpinit.go). This step is needed because `pipectl` v0.57 cannot set plugin deploy targets.
 
-4. Release a version by committing a new `image:` tag to the app repo.
+4. Release a version with `demo/release.sh <tag>` (see [Try it live](#try-it-live)).
 
 The scripts generate all passwords and keys on the host, and none are stored in this repo. The PipeCD UI listens on `127.0.0.1:8080` only, so reach it over an SSH tunnel.
+
+### Try it live
+
+Once the demo is running, each PayLane release shows a different outcome. Run these on the host, then open the PipeCD UI:
+
+1. Open a tunnel from your machine to the UI:
+
+   ```sh
+   ssh -N -L 18080:127.0.0.1:8080 <host>
+   ```
+
+2. Go to http://localhost:18080. Use project `virtax` and user `admin`. The password is in `~/pipecd-cp/admin-password` on the host.
+
+3. Release a version:
+
+   ```sh
+   demo/release.sh v2
+   ```
+
+   The script changes the image tag in the app config and pushes the commit. piped starts a deployment within a minute.
+
+| Command | What you see in **Deployments** |
+| --- | --- |
+| `demo/release.sh v2` | `VIRTAX_REHEARSE` fails: the migration cannot read the old rows. The main port never moves. |
+| `demo/release.sh v2.1` | The rehearsal passes. `VIRTAX_CANARY` fails when memory goes over 200 MiB, and the canary is removed. |
+| `demo/release.sh v2.2` | All stages pass. `WAIT_APPROVAL` waits for you to click **Approve**. |
+| `demo/release.sh v2.3`, then **Cancel with Rollback** | `VIRTAX_ROLLBACK` restores v2.2 from its point and logs how long the restore and route took. |
+
+After a host reboot, run `scripts/cluster-setup.sh` again. It restores the firewall rules that let the microVMs serve traffic.
 
 ### Configure piped
 
