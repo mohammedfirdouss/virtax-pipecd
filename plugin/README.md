@@ -9,7 +9,7 @@ Releases apps that run as virtax microVMs. Before the new version gets traffic, 
 | `VIRTAX_REHEARSE` | Captures a point of the live machine and copies the point's data disk (not its boot disk). Makes a boot disk from the new version's `image` and starts a machine from it on a new network of its own, whose net device lets nothing out (`egress: none`), with the copied data disk mounted at `data.mountAt`. The machine idles (`sleep`) instead of serving. Runs `rehearse.command` in it with `Inside/Exec`; the output goes to the stage log, and the stage fails if the command fails. With `rehearse.smoke`, it then runs a dress rehearsal on the migrated copy (below). Removes the machines, their disks, the point and the network either way. The live machine is only captured, never changed. |
 | `VIRTAX_POINT` | Captures a point of the live machine and records its id in the deployment's plugin metadata (`virtax-point`). The point is labelled `pipecd-version` with the image tag the live machine runs. |
 | `VIRTAX_CANARY` | Makes the new version's machine (a boot disk from `image`, plus a copy of the live machine's data disk at `data.mountAt`; an empty `data.sizeMiB` disk on the first deployment), routes the canary public port to it, and checks it every `interval` for `duration`. The checks are an HTTP GET of `httpPath` on the app's port, `command` run inside the machine, memory used from `/proc/meminfo` against `maxMemoryMiB`, and the error rate from the app's request counters against `errorRate.max` (see below). |
-| `VIRTAX_PROMOTE` | Routes the main public port to the new machine (one `Port/Point` call), removes the old machine, releases the canary port, and keeps only the newest `keepPoints` rollback points, this deployment's included. With no canary stage, it makes the new machine itself. |
+| `VIRTAX_PROMOTE` | Routes the main public port to the new machine (one `Port/Point` call), removes the old machine, releases the canary port, and keeps the newest rollback point of each of the newest `keepPoints` versions, this deployment's included. With no canary stage, it makes the new machine itself. |
 | `VIRTAX_RESTORE` | Finds the newest kept rollback point whose `pipecd-version` is the tag in `image`, starts a machine from it, routes the main port to it, and logs how long the restore and route took. Then it removes the machine it replaced, releases the canary port, and prunes points as `VIRTAX_PROMOTE` does. If no kept point has that version, it fails before changing anything and lists the versions that are kept. See [Going back to an earlier release](#going-back-to-an-earlier-release). |
 | `VIRTAX_ROLLBACK` | If the new version never took the main port, the old machine still serves, so this stage only removes the new machine. Otherwise it starts a machine from the recorded point, routes the main port to it, removes the new machine, and logs how long the restore and route took. It releases the canary port either way. |
 
@@ -58,7 +58,7 @@ The target comes from `image` and not from a stage option, so that Git says whic
 
 **What comes back.** The machine as it was when the point was captured, its data disk included. Data written after that point is not in it. To run an old image on current data instead, change only `image` and keep the release pipeline.
 
-**Which versions can come back.** Each `VIRTAX_POINT` captures the version that was live before its release. With `keepPoints: 3`, the three versions before the live one can be restored. Each kept point holds frozen copies of the machine's disks and its memory, so storage grows with `keepPoints`.
+**Which versions can come back.** Each `VIRTAX_POINT` captures the version that was live before its release. Retention counts versions, not points: a failed release also captures a point, and only the newest point of each version is kept. With `keepPoints: 3`, the three newest versions that were live before a release can be restored. Each kept point holds frozen copies of the machine's disks and its memory, so storage grows with `keepPoints`.
 
 ## Config
 
@@ -105,7 +105,7 @@ spec:
       cpus: 1
       memoryMiB: 512
       args: ["notes", "serve"]
-      keepPoints: 3               # rollback points kept, for VIRTAX_ROLLBACK and VIRTAX_RESTORE
+      keepPoints: 3               # versions that keep a rollback point, for VIRTAX_ROLLBACK and VIRTAX_RESTORE
       data:
         mountAt: /var/lib/notes   # where the app keeps its state
         sizeMiB: 1024             # the first deployment's empty data disk

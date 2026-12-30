@@ -28,7 +28,7 @@ The plugin adds six stages to PipeCD.
 | `VIRTAX_REHEARSE` | 1. Captures a point of the live machine.<br>2. Copies the point's data disk.<br>3. Boots the **new** image with that copy mounted, on a new network with outbound traffic blocked.<br>4. Runs `rehearse.command`, for example a database migration.<br>5. If `rehearse.smoke` is set, starts the new version serving (with its `args`) on the migrated copy, on the same sealed network, and sends it each listed HTTP request.<br>6. Fails the deployment if the command exits non-zero or a request gets the wrong answer.<br>7. Deletes the machines, disks, point and network either way.<br>The live machine is never changed. |
 | `VIRTAX_POINT` | Captures a point of the live machine and records its ID for rollback. The point is labelled with the version (image tag) the live machine runs. |
 | `VIRTAX_CANARY` | Starts the new version on a copy of the live data disk and routes a separate canary port to it. Checks it every `interval` for `duration` with:<br>- an HTTP GET to `httpPath`<br>- an optional `command` run inside the machine<br>- a memory limit (`maxMemoryMiB`)<br>- an error rate limit (`errorRate.max`), from request counters the app exposes, while the plugin sends the canary probe requests |
-| `VIRTAX_PROMOTE` | Points the main port at the new machine with one `Port/Point` call. Then removes the old machine and the canary port, and keeps only the newest `keepPoints` rollback points. |
+| `VIRTAX_PROMOTE` | Points the main port at the new machine with one `Port/Point` call. Then removes the old machine and the canary port, and keeps the newest rollback point of each of the newest `keepPoints` versions. |
 | `VIRTAX_RESTORE` | Brings back an earlier release: starts a machine from the newest kept point of the version in `image` and points the main port at it. Fails before changing anything if no kept point has that version. See [Going back further](#going-back-further). |
 | `VIRTAX_ROLLBACK` | Added by PipeCD when a stage fails or a deployment is cancelled with rollback.<br>- If the new version never took the main port, it only removes the new machine.<br>- Otherwise it starts a machine from the recorded point and points the main port back at it. |
 
@@ -69,7 +69,7 @@ All six stages ran through PipeCD on a real virtax 0.1.27 cluster on 30 Dec 2026
 | v2 | The rehearsal ran v2's migration on a copy of the live ledger, and it failed (`cannot parse amount "imported:7,20 EUR"`). The main port never moved, v1 kept serving, and nothing was left behind. |
 | v2.1 | The rehearsal passed. The canary failed at 228 MiB against a 200 MiB limit. The new machine was removed and v1 kept serving. |
 | v2.2 | The rehearsal, canary and promote all passed, and the release was approved in the PipeCD UI. v2.2 serves the migrated live ledger. |
-| v2.3 | Promoted, then cancelled with rollback. v2.2 was restored from the point and the main port moved back to it in **272 ms**. |
+| v2.3 | Promoted, then cancelled with rollback. v2.2 was restored from the point and the main port moved back to it in **272 ms**. In the second run, v2.3 was released again and approved, so it was live for v2.4 and v2.5. |
 | v2.4 | The migration passed, then the dress rehearsal started v2.4 serving the migrated copy and `GET /receipts` answered 500 (`row p5: amount 1050.00 does not fit the 6-character receipt column`). The main port never moved, v2.3 kept serving, and the rehearsal machines, disks, point and network were removed. |
 | v2.5 | The dress rehearsal passed. The error-rate canary failed at check 2: `error rate 20.00% (4 of 20 requests failed) is over the 5.00% limit`. The canary was removed and v2.3 kept serving. |
 | Restore to v2.2 | A commit set `image` to v2.2 with the pipeline `VIRTAX_POINT`, `VIRTAX_RESTORE`. v2.2 was started from its kept point (two releases back) and the main port moved to it in **272 ms**. The next commit put the release pipeline back. |
@@ -135,7 +135,7 @@ Then, from a checkout of this repo:
    ADDR=<host address> scripts/cluster-setup.sh
    ```
 
-   This starts a private image registry, saves its credential in virtax, and pushes the six PayLane images. It prints the registry credential ID.
+   This starts a private image registry, saves its credential in virtax, and pushes the seven PayLane images. It prints the registry credential ID.
 
 2. Start PipeCD:
 
@@ -247,7 +247,7 @@ spec:
 | `cpus` | no | `1` | vCPUs per machine. |
 | `memoryMiB` | no | `512` | Memory per machine. |
 | `args` | no | image CMD | Arguments passed to the image entrypoint. |
-| `keepPoints` | no | `3` | Rollback points kept, newest first. Sets how many earlier releases `VIRTAX_RESTORE` can bring back. |
+| `keepPoints` | no | `3` | How many versions keep a rollback point (the newest point of each). Sets how many earlier releases `VIRTAX_RESTORE` can bring back. |
 | `data.mountAt` | with `rehearse` | | Where the app keeps its state. Must be an absolute path. |
 | `data.sizeMiB` | no | `1024` | Size of the empty data disk created on the first deployment. |
 | `rehearse.command` | with `rehearse` | | Command run in the new version against the copied data. |
@@ -272,7 +272,7 @@ spec:
 
 **Error rate.** The canary port gets no share of real traffic, so the plugin sends it `probeRequests` GETs to `probePath` on every check. The app's own counters decide, read before the first check and after each one; the rate is the increase in errors over the increase in requests. Probes cover one path, so a version that fails only on rare requests can still pass. See [`plugin/README.md`](plugin/README.md#stages) for the details.
 
-**Image requirements.** The image must contain `sleep` and `cat`, which any busybox or distro base has. The app must keep its state under `data.mountAt` and migrate that data on start.
+**Image requirements.** The image must contain `sleep`, `cat` and `sync`, which any busybox or distro base has. The app must keep its state under `data.mountAt` and migrate that data on start.
 
 ## Go client for the virtax API
 

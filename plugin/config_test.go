@@ -99,21 +99,23 @@ func TestAppSpecValidate(t *testing.T) {
 		spec AppSpec
 		want string
 	}{
-		"empty":             {AppSpec{}, "name is required"},
-		"no image":          {AppSpec{Name: "a", Port: 1}, "image is required"},
-		"bad port":          {AppSpec{Name: "a", Image: "x", Port: 70000}, "port must be"},
-		"empty rehearse":    {AppSpec{Name: "a", Image: "x", Port: 1, Rehearse: &RehearseSpec{}}, "rehearse.command"},
-		"rehearse, no data": {AppSpec{Name: "a", Image: "x", Port: 1, Rehearse: &RehearseSpec{Command: []string{"true"}}}, "rehearse needs data.mountAt"},
-		"relative mount":    {AppSpec{Name: "a", Image: "x", Port: 1, Data: &DataSpec{MountAt: "data"}}, "data.mountAt must be an absolute path"},
-		"empty canary":      {AppSpec{Name: "a", Image: "x", Port: 1, Canary: &CanarySpec{}}, "canary needs"},
-		"relative path":     {AppSpec{Name: "a", Image: "x", Port: 1, Canary: &CanarySpec{HTTPPath: "health"}}, "must start with /"},
-		"root mount":        {AppSpec{Name: "a", Image: "x", Port: 1, Data: &DataSpec{MountAt: "/"}}, "other than /"},
-		"empty command":     {AppSpec{Name: "a", Image: "x", Port: 1, Data: &DataSpec{MountAt: "/d"}, Rehearse: &RehearseSpec{Command: []string{""}}}, "rehearse.command"},
-		"negative timeout":  {AppSpec{Name: "a", Image: "x", Port: 1, Data: &DataSpec{MountAt: "/d"}, Rehearse: &RehearseSpec{Command: []string{"true"}, Timeout: unit.Duration(-time.Second)}}, "rehearse.timeout"},
-		"smoke, no slash":   {AppSpec{Name: "a", Image: "x", Port: 1, Data: &DataSpec{MountAt: "/d"}, Rehearse: &RehearseSpec{Command: []string{"true"}, Smoke: []SmokeCheck{{Path: "/"}, {Path: "receipts"}}}}, "rehearse.smoke[1].path must start with /"},
-		"smoke, bad method": {AppSpec{Name: "a", Image: "x", Port: 1, Data: &DataSpec{MountAt: "/d"}, Rehearse: &RehearseSpec{Command: []string{"true"}, Smoke: []SmokeCheck{{Method: "get", Path: "/"}}}}, "rehearse.smoke[0].method"},
-		"smoke, bad status": {AppSpec{Name: "a", Image: "x", Port: 1, Data: &DataSpec{MountAt: "/d"}, Rehearse: &RehearseSpec{Command: []string{"true"}, Smoke: []SmokeCheck{{Path: "/", Status: 2000}}}}, "rehearse.smoke[0].status must be 100-599"},
-		"negative interval": {AppSpec{Name: "a", Image: "x", Port: 1, Canary: &CanarySpec{HTTPPath: "/h", Interval: unit.Duration(-5 * time.Second)}}, "must not be negative"},
+		"empty":                 {AppSpec{}, "name is required"},
+		"no image":              {AppSpec{Name: "a", Port: 1}, "image is required"},
+		"bad port":              {AppSpec{Name: "a", Image: "x", Port: 70000}, "port must be"},
+		"empty rehearse":        {AppSpec{Name: "a", Image: "x", Port: 1, Rehearse: &RehearseSpec{}}, "rehearse.command"},
+		"rehearse, no data":     {AppSpec{Name: "a", Image: "x", Port: 1, Rehearse: &RehearseSpec{Command: []string{"true"}}}, "rehearse needs data.mountAt"},
+		"relative mount":        {AppSpec{Name: "a", Image: "x", Port: 1, Data: &DataSpec{MountAt: "data"}}, "data.mountAt must be an absolute path"},
+		"empty canary":          {AppSpec{Name: "a", Image: "x", Port: 1, Canary: &CanarySpec{}}, "canary needs"},
+		"relative path":         {AppSpec{Name: "a", Image: "x", Port: 1, Canary: &CanarySpec{HTTPPath: "health"}}, "must start with /"},
+		"smoke path with space": {AppSpec{Name: "a", Image: "x", Port: 1, Data: &DataSpec{MountAt: "/d"}, Rehearse: &RehearseSpec{Command: []string{"true"}, Smoke: []SmokeCheck{{Path: "/a b"}}}}, "spaces or control"},
+		"smoke path with CRLF":  {AppSpec{Name: "a", Image: "x", Port: 1, Data: &DataSpec{MountAt: "/d"}, Rehearse: &RehearseSpec{Command: []string{"true"}, Smoke: []SmokeCheck{{Path: "/a\r\nX: 1"}}}}, "spaces or control"},
+		"root mount":            {AppSpec{Name: "a", Image: "x", Port: 1, Data: &DataSpec{MountAt: "/"}}, "other than /"},
+		"empty command":         {AppSpec{Name: "a", Image: "x", Port: 1, Data: &DataSpec{MountAt: "/d"}, Rehearse: &RehearseSpec{Command: []string{""}}}, "rehearse.command"},
+		"negative timeout":      {AppSpec{Name: "a", Image: "x", Port: 1, Data: &DataSpec{MountAt: "/d"}, Rehearse: &RehearseSpec{Command: []string{"true"}, Timeout: unit.Duration(-time.Second)}}, "rehearse.timeout"},
+		"smoke, no slash":       {AppSpec{Name: "a", Image: "x", Port: 1, Data: &DataSpec{MountAt: "/d"}, Rehearse: &RehearseSpec{Command: []string{"true"}, Smoke: []SmokeCheck{{Path: "/"}, {Path: "receipts"}}}}, "rehearse.smoke[1].path must start with /"},
+		"smoke, bad method":     {AppSpec{Name: "a", Image: "x", Port: 1, Data: &DataSpec{MountAt: "/d"}, Rehearse: &RehearseSpec{Command: []string{"true"}, Smoke: []SmokeCheck{{Method: "get", Path: "/"}}}}, "rehearse.smoke[0].method"},
+		"smoke, bad status":     {AppSpec{Name: "a", Image: "x", Port: 1, Data: &DataSpec{MountAt: "/d"}, Rehearse: &RehearseSpec{Command: []string{"true"}, Smoke: []SmokeCheck{{Path: "/", Status: 2000}}}}, "rehearse.smoke[0].status must be 100-599"},
+		"negative interval":     {AppSpec{Name: "a", Image: "x", Port: 1, Canary: &CanarySpec{HTTPPath: "/h", Interval: unit.Duration(-5 * time.Second)}}, "must not be negative"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			err := tc.spec.Validate()

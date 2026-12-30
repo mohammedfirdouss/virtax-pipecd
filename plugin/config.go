@@ -134,6 +134,8 @@ func (s *AppSpec) Validate() error {
 		for i, c := range r.Smoke {
 			if !strings.HasPrefix(c.Path, "/") {
 				errs = append(errs, fmt.Errorf("rehearse.smoke[%d].path must start with /, got %q", i, c.Path))
+			} else if strings.ContainsFunc(c.Path, func(r rune) bool { return r <= ' ' || r == 0x7f }) {
+				errs = append(errs, fmt.Errorf("rehearse.smoke[%d].path must not contain spaces or control characters, got %q", i, c.Path))
 			}
 			if c.Method != "" && !smokeMethods[c.Method] {
 				errs = append(errs, fmt.Errorf("rehearse.smoke[%d].method must be one of GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS, got %q", i, c.Method))
