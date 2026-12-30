@@ -538,13 +538,18 @@ func (r *run) fork(ctx context.Context, pt *vxmachinepb.Point, network string, e
 // machine's own channel through the control API. It needs no route from
 // piped to the machine or its public ports, only the API piped already uses.
 func (r *run) httpGet(ctx context.Context, machine, path string) (*http.Response, error) {
+	return r.httpRequest(ctx, machine, http.MethodGet, path)
+}
+
+// httpRequest sends one request with method and no body, like httpGet.
+func (r *run) httpRequest(ctx context.Context, machine, method, path string) (*http.Response, error) {
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 	s, err := r.vx.Inside.Tunnel(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("tunnel to %s: %w", machine, err)
 	}
-	req := fmt.Sprintf("GET %s HTTP/1.0\r\nHost: localhost\r\nConnection: close\r\n\r\n", path)
+	req := fmt.Sprintf("%s %s HTTP/1.0\r\nHost: localhost\r\nContent-Length: 0\r\nConnection: close\r\n\r\n", method, path)
 	if err := s.Send(&insidepb.TunnelRequest{Request: &insidepb.TunnelRequest_Start{Start: &insidepb.TunnelStart{
 		Machine: machine, To: &insidepb.TunnelStart_Port{Port: &insidepb.Port{Port: r.spec.Port}},
 	}}}); err != nil {
@@ -565,9 +570,9 @@ func (r *run) httpGet(ctx context.Context, machine, path string) (*http.Response
 		b.Write(c.GetBytes())
 	}
 	_ = s.CloseSend()
-	resp, err := http.ReadResponse(bufio.NewReader(&b), nil)
+	resp, err := http.ReadResponse(bufio.NewReader(&b), &http.Request{Method: method})
 	if err != nil {
-		return nil, fmt.Errorf("GET %s on %s:%d: %w", path, machine, r.spec.Port, err)
+		return nil, fmt.Errorf("%s %s on %s:%d: %w", method, path, machine, r.spec.Port, err)
 	}
 	return resp, nil
 }
