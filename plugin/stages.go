@@ -231,7 +231,13 @@ func (r *run) canary(ctx context.Context) error {
 	}
 }
 
+// checkTimeout bounds one round of canary checks, so a hung check fails the
+// canary instead of running past its duration.
+const checkTimeout = 30 * time.Second
+
 func (r *run) check(ctx context.Context, c *CanarySpec, machine string) error {
+	ctx, cancel := context.WithTimeout(ctx, checkTimeout)
+	defer cancel()
 	if c.HTTPPath != "" {
 		resp, err := r.httpGet(ctx, machine, c.HTTPPath)
 		if err != nil {
