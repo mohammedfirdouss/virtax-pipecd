@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"strings"
 	"sync"
 	"testing"
 
@@ -50,6 +51,8 @@ type cluster struct {
 	exec func(machine string, command []string) (int32, string)
 	// health is the HTTP status the app answers over Inside/Tunnel.
 	health int
+	// serve, when set, answers Inside/Tunnel requests by path instead of health.
+	serve func(path string) (int, string)
 }
 
 func newCluster(t *testing.T) (*cluster, *virtax.Client) {
@@ -487,7 +490,7 @@ func (c insideSrv) Exec(s grpc.BidiStreamingServer[insidepb.ExecRequest, insidep
 	return s.Send(&insidepb.Written{Written: &insidepb.Written_Exited{Exited: &insidepb.Exited{Exited: &insidepb.Exited_Code{Code: code}}}})
 }
 
-// Tunnel answers one HTTP request with the cluster's health status.
+// Tunnel answers one HTTP request with serve, or else the cluster's health status.
 func (c insideSrv) Tunnel(s grpc.BidiStreamingServer[insidepb.TunnelRequest, insidepb.Chunk]) error {
 	first, err := s.Recv()
 	if err != nil {
@@ -495,14 +498,23 @@ func (c insideSrv) Tunnel(s grpc.BidiStreamingServer[insidepb.TunnelRequest, ins
 	}
 	c.mu.Lock()
 	_, ok := c.machines[first.GetStart().GetMachine()]
-	code := c.health
+	code, serve := c.health, c.serve
 	c.mu.Unlock()
 	if !ok {
 		return missing("machine", first.GetStart().GetMachine())
 	}
-	if _, err := s.Recv(); err != nil {
+	req, err := s.Recv()
+	if err != nil {
 		return err
 	}
-	resp := fmt.Sprintf("HTTP/1.0 %d %s\r\nContent-Length: 0\r\n\r\n", code, http.StatusText(code))
+	body := ""
+	if serve != nil {
+		f := strings.Fields(string(req.GetChunk().GetBytes()))
+		if len(f) < 2 {
+			return fmt.Errorf("bad request %q", req.GetChunk().GetBytes())
+		}
+		code, body = serve(f[1])
+	}
+	resp := fmt.Sprintf("HTTP/1.0 %d %s\r\nContent-Length: %d\r\n\r\n%s", code, http.StatusText(code), len(body), body)
 	return s.Send(&insidepb.Chunk{Bytes: []byte(resp)})
 }
