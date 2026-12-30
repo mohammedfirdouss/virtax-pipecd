@@ -39,7 +39,7 @@ type RehearseSpec struct {
 
 // CanarySpec is what VIRTAX_CANARY checks on the new machine.
 type CanarySpec struct {
-	// HTTPPath is fetched through the canary public port; 2xx/3xx passes.
+	// HTTPPath is fetched on the app port over Inside/Tunnel; 2xx/3xx passes.
 	HTTPPath string `json:"httpPath,omitempty"`
 	// Command is run inside the new machine; exit code 0 passes.
 	Command []string `json:"command,omitempty"`
