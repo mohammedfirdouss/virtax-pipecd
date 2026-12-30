@@ -27,7 +27,7 @@ The plugin adds six stages to PipeCD.
 | --- | --- |
 | `VIRTAX_REHEARSE` | 1. Captures a point of the live machine.<br>2. Copies the point's data disk.<br>3. Boots the **new** image with that copy mounted, on a new network with outbound traffic blocked.<br>4. Runs `rehearse.command`, for example a database migration.<br>5. If `rehearse.smoke` is set, starts the new version serving (with its `args`) on the migrated copy, on the same sealed network, and sends it each listed HTTP request.<br>6. Fails the deployment if the command exits non-zero or a request gets the wrong answer.<br>7. Deletes the machines, disks, point and network either way.<br>The live machine is never changed. |
 | `VIRTAX_POINT` | Captures a point of the live machine and records its ID for rollback. The point is labelled with the version (image tag) the live machine runs. |
-| `VIRTAX_CANARY` | Starts the new version on a copy of the live data disk and routes a separate canary port to it. Checks it every `interval` for `duration` with:<br>- an HTTP GET to `httpPath`<br>- an optional `command` run inside the machine<br>- a memory limit (`maxMemoryMiB`) |
+| `VIRTAX_CANARY` | Starts the new version on a copy of the live data disk and routes a separate canary port to it. Checks it every `interval` for `duration` with:<br>- an HTTP GET to `httpPath`<br>- an optional `command` run inside the machine<br>- a memory limit (`maxMemoryMiB`)<br>- an error rate limit (`errorRate.max`), from request counters the app exposes, while the plugin sends the canary probe requests |
 | `VIRTAX_PROMOTE` | Points the main port at the new machine with one `Port/Point` call. Then removes the old machine and the canary port, and keeps only the newest `keepPoints` rollback points. |
 | `VIRTAX_RESTORE` | Brings back an earlier release: starts a machine from the newest kept point of the version in `image` and points the main port at it. Fails before changing anything if no kept point has that version. See [Going back further](#going-back-further). |
 | `VIRTAX_ROLLBACK` | Added by PipeCD when a stage fails or a deployment is cancelled with rollback.<br>- If the new version never took the main port, it only removes the new machine.<br>- Otherwise it starts a machine from the recorded point and points the main port back at it. |
@@ -226,6 +226,9 @@ spec:
       canary:
         httpPath: /healthz
         maxMemoryMiB: 200
+        errorRate:
+          max: 0.05
+          probePath: /
 ```
 
 | Field | Required | Default | Meaning |
@@ -251,6 +254,15 @@ spec:
 | `canary.duration` | no | `1m` | How long the checks must keep passing. |
 | `canary.interval` | no | `5s` | Time between checks. |
 | `canary.maxMemoryMiB` | no | | Fail the canary if used memory goes above this. |
+| `canary.errorRate.max` | with `errorRate` | | Fail the canary if more than this share of its requests fail, from 0 to below 1 (`0.05` is 5%). |
+| `canary.errorRate.probePath` | no | | Path the plugin GETs on every check, so the canary gets requests. Without it, only requests from elsewhere count. |
+| `canary.errorRate.probeRequests` | no | `10` | Probe requests per check. |
+| `canary.errorRate.minRequests` | no | `20` | Requests needed before the rate counts. Fewer by the last check fails the canary. |
+| `canary.errorRate.metricsPath` | no | `/metrics` | Where the app serves its counters in the Prometheus text format. |
+| `canary.errorRate.requestsMetric` | no | `http_requests_total` | Counter of all requests. Its series are summed. |
+| `canary.errorRate.errorsMetric` | no | `http_errors_total` | Counter of failed requests. Its series are summed. |
+
+**Error rate.** The canary port gets no share of real traffic, so the plugin sends it `probeRequests` GETs to `probePath` on every check. The app's own counters decide, read before the first check and after each one; the rate is the increase in errors over the increase in requests. Probes cover one path, so a version that fails only on rare requests can still pass. See [`plugin/README.md`](plugin/README.md#stages) for the details.
 
 **Image requirements.** The image must contain `sleep` and `cat`, which any busybox or distro base has. The app must keep its state under `data.mountAt` and migrate that data on start.
 
@@ -279,13 +291,14 @@ The client is a direct mapping of the RPCs, so the [virtax API reference](https:
 | [`plugin/`](plugin) | The pipedv1 plugin: stages, config, unit tests and the integration test |
 | [`virtax/`](virtax) | Go client, protobuf files and generated code |
 | [`cmd/vxping/`](cmd/vxping) | Minimal client example |
-| [`demo/paylane/`](demo/paylane) | Demo app with six releases (v1, v2, v2.1, v2.2, v2.3, v2.4) |
+| [`demo/paylane/`](demo/paylane) | Demo app with seven releases: v1, v2, v2.1, v2.2, v2.3, v2.4 (its `/receipts` fails on the migrated live ledger) and v2.5 (fails every 5th request) |
 | [`scripts/`](scripts) | Cluster and PipeCD setup used for the end-to-end run |
 | [`docs/evidence.md`](docs/evidence.md) | End-to-end results, stage logs and screenshots |
 
 ## Limitations
 
 - **No weighted traffic split.** A virtax port routes to exactly one machine, so the canary gets its own port instead of a share of the main port's traffic.
+- **The error rate comes from probe requests.** With no real traffic on the canary port, `canary.errorRate` judges the requests the plugin sends to one path, plus any others that reach the port.
 - **Writes to live after the copy are not carried over.** A release machine starts on a copy of live data taken when the machine is created. Writes to the live machine after that copy are lost on promote.
 - **Rollback and restore bring back the state at the point.** Data written after the point was captured is not in the restored machine.
 - **Kept points cost storage.** Each kept point holds frozen copies of a machine's disks and memory.

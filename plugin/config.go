@@ -3,6 +3,8 @@ package main
 import (
 	"errors"
 	"fmt"
+	"math"
+	"regexp"
 	"strings"
 	"time"
 
@@ -79,6 +81,29 @@ type CanarySpec struct {
 	Interval unit.Duration `json:"interval,omitempty"`
 	// MaxMemoryMiB fails the canary when the guest uses more (from /proc/meminfo). 0 means no limit.
 	MaxMemoryMiB uint64 `json:"maxMemoryMiB,omitempty"`
+	// ErrorRate fails the canary when too many of its requests fail.
+	ErrorRate *ErrorRateSpec `json:"errorRate,omitempty"`
+}
+
+// ErrorRateSpec reads two counters the app exposes in the Prometheus text
+// format, requests and failed requests, and fails the canary when failed
+// requests since the canary started are more than Max of all requests.
+type ErrorRateSpec struct {
+	// MetricsPath is fetched on the app port over Inside/Tunnel. Default /metrics.
+	MetricsPath string `json:"metricsPath,omitempty"`
+	// RequestsMetric counts every request. Its series are summed. Default http_requests_total.
+	RequestsMetric string `json:"requestsMetric,omitempty"`
+	// ErrorsMetric counts failed requests. Its series are summed. Default http_errors_total.
+	ErrorsMetric string `json:"errorsMetric,omitempty"`
+	// Max share of failed requests, from 0 (none may fail) to below 1. Required.
+	Max *float64 `json:"max"`
+	// MinRequests the canary must get before its error rate counts. Default 20.
+	MinRequests uint64 `json:"minRequests,omitempty"`
+	// ProbePath is fetched ProbeRequests times on every check, so the canary
+	// gets requests: its port gets no share of the main port's traffic.
+	ProbePath string `json:"probePath,omitempty"`
+	// ProbeRequests sent on every check when ProbePath is set. Default 10.
+	ProbeRequests uint32 `json:"probeRequests,omitempty"`
 }
 
 // Validate is called by the SDK when it parses the app config.
@@ -119,8 +144,8 @@ func (s *AppSpec) Validate() error {
 		}
 	}
 	if c := s.Canary; c != nil {
-		if c.HTTPPath == "" && len(c.Command) == 0 && c.MaxMemoryMiB == 0 {
-			errs = append(errs, errors.New("canary needs httpPath, command or maxMemoryMiB"))
+		if c.HTTPPath == "" && len(c.Command) == 0 && c.MaxMemoryMiB == 0 && c.ErrorRate == nil {
+			errs = append(errs, errors.New("canary needs httpPath, command, maxMemoryMiB or errorRate"))
 		}
 		if c.Duration.Duration() < 0 || c.Interval.Duration() < 0 {
 			errs = append(errs, errors.New("canary.duration and canary.interval must not be negative"))
@@ -128,8 +153,75 @@ func (s *AppSpec) Validate() error {
 		if c.HTTPPath != "" && !strings.HasPrefix(c.HTTPPath, "/") {
 			errs = append(errs, fmt.Errorf("canary.httpPath must start with /, got %q", c.HTTPPath))
 		}
+		if e := c.ErrorRate; e != nil {
+			errs = append(errs, e.validate()...)
+		}
 	}
 	return errors.Join(errs...)
+}
+
+var metricName = regexp.MustCompile(`^[a-zA-Z_:][a-zA-Z0-9_:]*$`)
+
+func (e *ErrorRateSpec) validate() []error {
+	var errs []error
+	if e.Max == nil || math.IsNaN(*e.Max) || *e.Max < 0 || *e.Max >= 1 {
+		errs = append(errs, errors.New("canary.errorRate.max is required, from 0 to below 1 (0.05 is 5%)"))
+	}
+	for field, path := range map[string]string{"metricsPath": e.MetricsPath, "probePath": e.ProbePath} {
+		if path != "" && !strings.HasPrefix(path, "/") {
+			errs = append(errs, fmt.Errorf("canary.errorRate.%s must start with /, got %q", field, path))
+		}
+	}
+	for field, name := range map[string]string{"requestsMetric": e.RequestsMetric, "errorsMetric": e.ErrorsMetric} {
+		if name != "" && !metricName.MatchString(name) {
+			errs = append(errs, fmt.Errorf("canary.errorRate.%s %q is not a metric name", field, name))
+		}
+	}
+	if e.requestsMetric() == e.errorsMetric() {
+		errs = append(errs, errors.New("canary.errorRate.requestsMetric and errorsMetric must differ"))
+	}
+	if e.ProbeRequests > 1000 {
+		errs = append(errs, fmt.Errorf("canary.errorRate.probeRequests must be at most 1000, got %d", e.ProbeRequests))
+	}
+	return errs
+}
+
+func (e *ErrorRateSpec) metricsPath() string {
+	if e.MetricsPath == "" {
+		return "/metrics"
+	}
+	return e.MetricsPath
+}
+
+func (e *ErrorRateSpec) requestsMetric() string {
+	if e.RequestsMetric == "" {
+		return "http_requests_total"
+	}
+	return e.RequestsMetric
+}
+
+func (e *ErrorRateSpec) errorsMetric() string {
+	if e.ErrorsMetric == "" {
+		return "http_errors_total"
+	}
+	return e.ErrorsMetric
+}
+
+func (e *ErrorRateSpec) minRequests() uint64 {
+	if e.MinRequests == 0 {
+		return 20
+	}
+	return e.MinRequests
+}
+
+func (e *ErrorRateSpec) probeRequests() int {
+	if e.ProbePath == "" {
+		return 0
+	}
+	if e.ProbeRequests == 0 {
+		return 10
+	}
+	return int(e.ProbeRequests)
 }
 
 func (s *AppSpec) cpus() uint32 {

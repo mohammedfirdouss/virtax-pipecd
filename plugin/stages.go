@@ -331,12 +331,24 @@ func (r *run) canary(ctx context.Context) error {
 	}
 	r.log.Infof("Canary port %s:%d routes to %s", p.GetAddress(), p.GetPort(), m.GetId())
 
+	var rate *errorWindow
+	if c.ErrorRate != nil {
+		if rate, err = r.startErrorRate(ctx, c.ErrorRate, m.GetId()); err != nil {
+			return err
+		}
+	}
 	end := time.Now().Add(c.duration())
 	for n := 1; ; n++ {
 		if err := r.check(ctx, c, m.GetId()); err != nil {
 			return fmt.Errorf("check %d: %w", n, err)
 		}
-		if !time.Now().Before(end) {
+		last := !time.Now().Before(end)
+		if rate != nil {
+			if err := rate.check(ctx, last); err != nil {
+				return fmt.Errorf("check %d: %w", n, err)
+			}
+		}
+		if last {
 			r.log.Successf("Canary passed %d checks over %s", n, c.duration())
 			return nil
 		}

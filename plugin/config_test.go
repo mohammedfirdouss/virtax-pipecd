@@ -1,6 +1,7 @@
 package main
 
 import (
+	"math"
 	"strings"
 	"testing"
 	"time"
@@ -34,6 +35,49 @@ func TestAppSpecParses(t *testing.T) {
 	c := s.Canary
 	if c.HTTPPath != "/healthz" || c.duration() != 30*time.Second || c.interval() != 3*time.Second || c.MaxMemoryMiB != 400 {
 		t.Fatalf("canary = %+v", c)
+	}
+	if e := c.ErrorRate; e == nil || *e.Max != 0.05 || e.ProbePath != "/" {
+		t.Fatalf("canary.errorRate = %+v", e)
+	}
+}
+
+func TestErrorRateDefaults(t *testing.T) {
+	e := &ErrorRateSpec{Max: ptr(0.01)}
+	if e.metricsPath() != "/metrics" || e.requestsMetric() != "http_requests_total" || e.errorsMetric() != "http_errors_total" || e.minRequests() != 20 || e.probeRequests() != 0 {
+		t.Fatalf("defaults not applied: %+v", e)
+	}
+	e.ProbePath = "/"
+	if e.probeRequests() != 10 {
+		t.Fatalf("probeRequests = %d, want 10 once probePath is set", e.probeRequests())
+	}
+	s := AppSpec{Name: "a", Image: "x", Port: 1, Canary: &CanarySpec{ErrorRate: e}}
+	if err := s.Validate(); err != nil {
+		t.Fatalf("errorRate alone is a valid canary: %v", err)
+	}
+}
+
+func TestErrorRateValidate(t *testing.T) {
+	for name, tc := range map[string]struct {
+		spec ErrorRateSpec
+		want string
+	}{
+		"no max":         {ErrorRateSpec{}, "max is required"},
+		"max of 1":       {ErrorRateSpec{Max: ptr(1.0)}, "max is required"},
+		"negative max":   {ErrorRateSpec{Max: ptr(-0.1)}, "max is required"},
+		"NaN max":        {ErrorRateSpec{Max: ptr(math.NaN())}, "max is required"},
+		"relative path":  {ErrorRateSpec{Max: ptr(0.1), MetricsPath: "metrics"}, "metricsPath must start with /"},
+		"relative probe": {ErrorRateSpec{Max: ptr(0.1), ProbePath: "pay"}, "probePath must start with /"},
+		"bad name":       {ErrorRateSpec{Max: ptr(0.1), ErrorsMetric: "http-errors"}, "errorsMetric \"http-errors\" is not a metric name"},
+		"same metric":    {ErrorRateSpec{Max: ptr(0.1), ErrorsMetric: "http_requests_total"}, "must differ"},
+		"many probes":    {ErrorRateSpec{Max: ptr(0.1), ProbePath: "/", ProbeRequests: 5000}, "at most 1000"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s := AppSpec{Name: "a", Image: "x", Port: 1, Canary: &CanarySpec{ErrorRate: &tc.spec}}
+			err := s.Validate()
+			if err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("err = %v, want %q", err, tc.want)
+			}
+		})
 	}
 }
 

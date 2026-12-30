@@ -496,7 +496,7 @@ func (c insideSrv) Exec(s grpc.BidiStreamingServer[insidepb.ExecRequest, insidep
 	return s.Send(&insidepb.Written{Written: &insidepb.Written_Exited{Exited: &insidepb.Exited{Exited: &insidepb.Exited_Code{Code: code}}}})
 }
 
-// Tunnel answers one HTTP request with the cluster's health status.
+// Tunnel answers one HTTP request with serve, or else the cluster's health status.
 func (c insideSrv) Tunnel(s grpc.BidiStreamingServer[insidepb.TunnelRequest, insidepb.Chunk]) error {
 	first, err := s.Recv()
 	if err != nil {
