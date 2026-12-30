@@ -5,8 +5,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"net"
-	"net/http"
 	"strconv"
 	"strings"
 	"time"
@@ -15,6 +13,7 @@ import (
 	machinepb "github.com/mohammedfirdouss/virtax-pipecd/virtax/gen/control/machine"
 	networkpb "github.com/mohammedfirdouss/virtax-pipecd/virtax/gen/control/network"
 	pointpb "github.com/mohammedfirdouss/virtax-pipecd/virtax/gen/control/point"
+	portpb "github.com/mohammedfirdouss/virtax-pipecd/virtax/gen/control/port"
 	vxmachinepb "github.com/mohammedfirdouss/virtax-pipecd/virtax/gen/machine"
 )
 
@@ -59,11 +58,15 @@ func (r *run) rehearse(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	fork, err := r.fork(ctx, pt, network, denyAll(), name, labels)
+	fork, err := r.fork(ctx, pt, network, noEgress(), name, labels)
 	if err != nil {
 		return err
 	}
 	r.log.Infof("Forked it as %s on the isolated network %s (egress: none)", fork.GetId(), network)
+	if err := r.plugNext(ctx, fork.GetId(), name, labels); err != nil {
+		return err
+	}
+	r.log.Infof("Mounted the new version %s at %s in the fork", r.spec.Image, nextMount)
 
 	ectx, cancel := context.WithTimeout(ctx, spec.timeout())
 	defer cancel()
@@ -80,6 +83,40 @@ func (r *run) rehearse(ctx context.Context) error {
 	}
 	r.log.Successf("Rehearsal passed against a copy of live state (%s)", res)
 	return nil
+}
+
+// nextMount is where the rehearse stage mounts the new version's image in the fork.
+const nextMount = "/next"
+
+// plugNext gives the fork a disk made from the new version's image, mounted
+// at nextMount, and waits until the guest has mounted it.
+func (r *run) plugNext(ctx context.Context, machine, name string, labels map[string]string) error {
+	d, err := r.imageDisk(ctx, name+"-next", labels)
+	if err != nil {
+		return err
+	}
+	mount := nextMount
+	if _, err := r.vx.Machine.Plug(ctx, &machinepb.PlugRequest{Machine: machine, Device: &vxmachinepb.Device{
+		Kind: &vxmachinepb.Device_Block{Block: &vxmachinepb.BlockDevice{Name: "next", Disk: d, MountAt: &mount}},
+	}}); err != nil {
+		return fmt.Errorf("plug the new version into %s: %w", machine, err)
+	}
+	ctx, cancel := context.WithTimeout(ctx, readyTimeout)
+	defer cancel()
+	for {
+		mounts, err := r.readFile(ctx, machine, "/proc/mounts")
+		if err != nil {
+			return err
+		}
+		if strings.Contains(mounts, " "+nextMount+" ") {
+			return nil
+		}
+		select {
+		case <-ctx.Done():
+			return fmt.Errorf("%s was not mounted in %s: %w", nextMount, machine, ctx.Err())
+		case <-time.After(pollInterval):
+		}
+	}
 }
 
 // removeLabelled removes every machine, disk, point and network carrying labels.
@@ -173,10 +210,9 @@ func (r *run) canary(ctx context.Context) error {
 	}
 	r.log.Infof("Canary port %s:%d routes to %s", p.GetAddress(), p.GetPort(), m.GetId())
 
-	addr := net.JoinHostPort(p.GetAddress(), strconv.Itoa(int(p.GetPort())))
 	end := time.Now().Add(c.duration())
 	for n := 1; ; n++ {
-		if err := r.check(ctx, c, m.GetId(), addr); err != nil {
+		if err := r.check(ctx, c, m.GetId()); err != nil {
 			return fmt.Errorf("check %d: %w", n, err)
 		}
 		if !time.Now().Before(end) {
@@ -191,20 +227,15 @@ func (r *run) canary(ctx context.Context) error {
 	}
 }
 
-func (r *run) check(ctx context.Context, c *CanarySpec, machine, addr string) error {
+func (r *run) check(ctx context.Context, c *CanarySpec, machine string) error {
 	if c.HTTPPath != "" {
-		url := "http://" + addr + c.HTTPPath
-		req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+		resp, err := r.httpGet(ctx, machine, c.HTTPPath)
 		if err != nil {
 			return err
 		}
-		resp, err := (&http.Client{Timeout: 5 * time.Second}).Do(req)
-		if err != nil {
-			return fmt.Errorf("GET %s: %w", url, err)
-		}
 		resp.Body.Close()
 		if resp.StatusCode >= 400 {
-			return fmt.Errorf("GET %s: %s", url, resp.Status)
+			return fmt.Errorf("GET %s: %s", c.HTTPPath, resp.Status)
 		}
 	}
 	if len(c.Command) > 0 {
@@ -217,11 +248,11 @@ func (r *run) check(ctx context.Context, c *CanarySpec, machine, addr string) er
 		}
 	}
 	if c.MaxMemoryMiB > 0 {
-		res, err := r.exec(ctx, machine, []string{"cat", "/proc/meminfo"})
+		meminfo, err := r.readFile(ctx, machine, "/proc/meminfo")
 		if err != nil {
 			return err
 		}
-		used, err := usedMiB(res.output)
+		used, err := usedMiB(meminfo)
 		if err != nil {
 			return err
 		}
@@ -277,7 +308,47 @@ func (r *run) promote(ctx context.Context) error {
 		}
 		r.log.Infof("Removed the old machine %s", old)
 	}
+	if err := r.releasePort(ctx, portCanary); err != nil {
+		return err
+	}
+	return r.removeOlderPoints(ctx)
+}
+
+// releasePort gives back the app's port of this role, if it has one. The
+// canary port is released once a release ends, so it never routes to the
+// live machine and the next canary allocates its own.
+func (r *run) releasePort(ctx context.Context, role string) error {
+	p, err := r.findPort(ctx, role)
+	if err != nil || p == nil {
+		return err
+	}
+	if _, err := r.vx.Port.Release(ctx, &portpb.ReleaseRequest{Port: p.GetId()}); err != nil && !notFound(err) {
+		return fmt.Errorf("release %s port: %w", role, err)
+	}
+	r.log.Infof("Released the %s port %s:%d", role, p.GetAddress(), p.GetPort())
 	return nil
+}
+
+// removeOlderPoints removes the rollback points of earlier deployments once
+// this one is promoted. This deployment's point stays, so it can still be
+// rolled back.
+func (r *run) removeOlderPoints(ctx context.Context) error {
+	a, err := r.vx.Point.List(ctx, &pointpb.ListRequest{Matching: &vxmachinepb.Matching{Labels: r.labels(labelPurpose, purposeRollback)}})
+	if err != nil {
+		return fmt.Errorf("list rollback points: %w", err)
+	}
+	var errs []error
+	for _, p := range a.GetPoints() {
+		if p.GetLabels()[labelDeployment] == r.deployment {
+			continue
+		}
+		if _, err := r.vx.Point.Remove(ctx, &pointpb.RemoveRequest{Point: p.GetId()}); err != nil && !notFound(err) {
+			errs = append(errs, fmt.Errorf("remove point %s: %w", p.GetId(), err))
+			continue
+		}
+		r.log.Infof("Removed the rollback point %s of deployment %s", p.GetId(), p.GetLabels()[labelDeployment])
+	}
+	return errors.Join(errs...)
 }
 
 // rollback puts the main port back on the old version. When the new version
@@ -329,6 +400,9 @@ func (r *run) rollback(ctx context.Context) error {
 			id, restored.GetId(), time.Since(start).Round(time.Millisecond))
 	} else {
 		r.log.Infof("The main port still routes to %q: the new version never served it", live)
+	}
+	if err := r.releasePort(ctx, portCanary); err != nil {
+		return err
 	}
 	if cand != nil {
 		if err := r.removeMachine(ctx, cand.GetId()); err != nil {

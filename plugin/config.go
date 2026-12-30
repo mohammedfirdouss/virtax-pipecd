@@ -29,7 +29,9 @@ type AppSpec struct {
 	Canary *CanarySpec `json:"canary,omitempty"`
 }
 
-// RehearseSpec is the command run inside a fork of the live machine.
+// RehearseSpec is the command run inside a fork of the live machine. The new
+// version's image is mounted in the fork at nextMount, so the command can run
+// the new version's code against the live version's state.
 type RehearseSpec struct {
 	Command []string      `json:"command"`
 	Timeout unit.Duration `json:"timeout,omitempty"`
@@ -124,6 +126,9 @@ type DeployTargetConfig struct {
 	Network string `json:"network"`
 	// PortRange the public ports are allocated from. Default: the first range for ports.
 	PortRange string `json:"portRange,omitempty"`
+	// RegistryCredential is the id (rgc_...) of saved registry credentials
+	// that images are fetched with, from `vx registry-credential create`.
+	RegistryCredential string `json:"registryCredential,omitempty"`
 }
 
 func (c *DeployTargetConfig) apiKeyEnv() string {

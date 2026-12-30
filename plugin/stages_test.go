@@ -3,10 +3,7 @@ package main
 import (
 	"context"
 	"fmt"
-	"net"
 	"net/http"
-	"net/http/httptest"
-	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -67,6 +64,17 @@ func (l *memLog) has(sub string) bool {
 	return false
 }
 
+// catProc answers what the plugin reads from /proc with cat.
+func catProc(cmd []string) (string, bool) {
+	switch strings.Join(cmd, " ") {
+	case "cat /proc/meminfo":
+		return meminfo, true
+	case "cat /proc/mounts":
+		return "/dev/vdb " + nextMount + " ext4 rw 0 0\n", true
+	}
+	return "", false
+}
+
 const meminfo = "MemTotal: 1048576 kB\nMemAvailable: 786432 kB\n" // 256 MiB used
 
 type env struct {
@@ -74,23 +82,17 @@ type env struct {
 	run  *run
 	meta *memMeta
 	log  *memLog
-	// health is what the canary HTTP probe answers.
-	health int
 }
 
 // newEnv makes an in-memory cluster with the app network, and an HTTP server
 // standing in for whatever the public ports route to.
 func newEnv(t *testing.T) *env {
 	c, vx := newCluster(t)
-	e := &env{c: c, meta: &memMeta{m: map[string]string{}}, log: &memLog{}, health: http.StatusOK}
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(e.health) }))
-	t.Cleanup(srv.Close)
-	_, port, _ := net.SplitHostPort(srv.Listener.Addr().String())
-	p, _ := strconv.Atoi(port)
-	c.portNumber = uint32(p)
+	e := &env{c: c, meta: &memMeta{m: map[string]string{}}, log: &memLog{}}
+	c.portNumber = 30001
 	c.exec = func(_ string, cmd []string) (int32, string) {
-		if strings.Join(cmd, " ") == "cat /proc/meminfo" {
-			return 0, meminfo
+		if out, ok := catProc(cmd); ok {
+			return 0, out
 		}
 		return 0, ""
 	}
@@ -190,7 +192,7 @@ func TestReleaseThenRollbackFromPoint(t *testing.T) {
 func TestFailedCanaryRollbackKeepsOldMachine(t *testing.T) {
 	e := newEnv(t)
 	old := e.seedLive(t)
-	e.health = http.StatusInternalServerError
+	e.c.health = http.StatusInternalServerError
 
 	if err := e.step(t, StagePoint); err != nil {
 		t.Fatal(err)
@@ -237,7 +239,12 @@ func TestRehearseRunsInIsolatedForkAndCleansUp(t *testing.T) {
 			live := e.seedLive(t)
 			appNet := e.c.machines[live].GetShape().GetDevices()[1].GetNet().GetNetwork()
 			var forkNet *vxmachinepb.NetDevice
+			var ran []string
 			e.c.exec = func(m string, cmd []string) (int32, string) {
+				if out, ok := catProc(cmd); ok {
+					return 0, out
+				}
+				ran = cmd
 				if m == live {
 					t.Error("rehearse ran in the live machine")
 				}
@@ -256,9 +263,11 @@ func TestRehearseRunsInIsolatedForkAndCleansUp(t *testing.T) {
 			if forkNet == nil || forkNet.GetNetwork() == appNet {
 				t.Fatalf("fork net = %v, want a network other than %s", forkNet, appNet)
 			}
-			rules := forkNet.GetEgress().GetRules().GetRules()
-			if len(rules) != 1 || rules[0].GetAction() != vxmachinepb.Rule_ACTION_DENY || rules[0].GetTo() != "0.0.0.0/0" {
-				t.Fatalf("fork egress = %v, want deny all", forkNet.GetEgress())
+			if eg, ok := forkNet.GetEgress().GetEgress().(*vxmachinepb.Egress_Everything); !ok || eg.Everything {
+				t.Fatalf("fork egress = %v, want none", forkNet.GetEgress())
+			}
+			if strings.Join(ran, " ") != "notes migrate" {
+				t.Fatalf("ran %q in the fork", ran)
 			}
 			if !e.log.has("migrated 3 tables") {
 				t.Fatal("command output is not in the stage log")
@@ -335,7 +344,7 @@ func TestStagesConvergeWhenRerun(t *testing.T) {
 	for _, p := range e.c.ports {
 		ports[p.Labels[labelPort]]++
 	}
-	if points != 1 || machines != 1 || ports[portMain] != 1 || ports[portCanary] != 1 {
+	if points != 1 || machines != 1 || ports[portMain] != 1 || ports[portCanary] != 0 {
 		t.Fatalf("points=%d machines=%d ports=%v", points, machines, ports)
 	}
 }

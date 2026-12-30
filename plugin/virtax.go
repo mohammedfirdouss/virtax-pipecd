@@ -1,9 +1,13 @@
 package main
 
 import (
+	"bufio"
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
+	"io"
+	"net/http"
 	"strings"
 	"time"
 
@@ -236,16 +240,13 @@ func (r *run) candidate(ctx context.Context) (*vxclusterpb.Placed, error) {
 			return nil, err
 		}
 		name := r.spec.Name + "-" + r.short()
-		d, err := r.vx.Disk.FromImage(ctx, &diskpb.FromImageRequest{Image: r.spec.Image, Described: described(name+"-boot", labels)})
+		d, err := r.imageDisk(ctx, name+"-boot", labels)
 		if err != nil {
-			return nil, fmt.Errorf("disk from image %s: %w", r.spec.Image, err)
-		}
-		if err := r.waitDisk(ctx, d.GetId()); err != nil {
 			return nil, err
 		}
 		m, err = r.vx.Machine.Create(ctx, &machinepb.CreateRequest{
 			Start: &vxmachinepb.Start{From: &vxmachinepb.Start_Oci{Oci: &vxmachinepb.FromOci{
-				Disk:   d.GetId(),
+				Disk:   d,
 				Size:   &vxmachinepb.Size{Cpus: r.spec.cpus(), Memory: r.spec.memoryBytes()},
 				Inside: &vxmachinepb.Inside{Run: &vxmachinepb.Run{Args: r.spec.Args}},
 			}}},
@@ -263,15 +264,27 @@ func (r *run) candidate(ctx context.Context) (*vxclusterpb.Placed, error) {
 	return m, r.waitPhase(ctx, m.GetId(), vxmachinepb.Phase_PHASE_RUNNING)
 }
 
+// imageDisk makes a disk from the new version's image and waits until it is ready.
+func (r *run) imageDisk(ctx context.Context, name string, labels map[string]string) (string, error) {
+	req := &diskpb.FromImageRequest{Image: r.spec.Image, Described: described(name, labels)}
+	if c := r.target.RegistryCredential; c != "" {
+		req.Credential = &c
+	}
+	d, err := r.vx.Disk.FromImage(ctx, req)
+	if err != nil {
+		return "", fmt.Errorf("disk from image %s: %w", r.spec.Image, err)
+	}
+	return d.GetId(), r.waitDisk(ctx, d.GetId())
+}
+
 func netDevice(network string, egress *vxmachinepb.Egress) *vxmachinepb.Device {
 	return &vxmachinepb.Device{Kind: &vxmachinepb.Device_Net{Net: &vxmachinepb.NetDevice{Name: netName, Network: network, Egress: egress}}}
 }
 
-// denyAll lets nothing out of a net device.
-func denyAll() *vxmachinepb.Egress {
-	return &vxmachinepb.Egress{Egress: &vxmachinepb.Egress_Rules{Rules: &vxmachinepb.Rules{Rules: []*vxmachinepb.Rule{
-		{Action: vxmachinepb.Rule_ACTION_DENY, To: "0.0.0.0/0"},
-	}}}}
+// noEgress lets nothing out of a net device, IPv4 or IPv6: what
+// `vx machine create --egress eth0=none` sends.
+func noEgress() *vxmachinepb.Egress {
+	return &vxmachinepb.Egress{Egress: &vxmachinepb.Egress_Everything{Everything: false}}
 }
 
 // waitPhase polls Machine/Get until the machine is in phase.
@@ -411,6 +424,57 @@ func (r *run) fork(ctx context.Context, pt *vxmachinepb.Point, network string, e
 }
 
 // --- inside ---
+
+// httpGet asks the app for path on its port over Inside/Tunnel, the
+// machine's own channel through the control API. It needs no route from
+// piped to the machine or its public ports, only the API piped already uses.
+func (r *run) httpGet(ctx context.Context, machine, path string) (*http.Response, error) {
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	s, err := r.vx.Inside.Tunnel(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("tunnel to %s: %w", machine, err)
+	}
+	req := fmt.Sprintf("GET %s HTTP/1.0\r\nHost: localhost\r\nConnection: close\r\n\r\n", path)
+	if err := s.Send(&insidepb.TunnelRequest{Request: &insidepb.TunnelRequest_Start{Start: &insidepb.TunnelStart{
+		Machine: machine, To: &insidepb.TunnelStart_Port{Port: &insidepb.Port{Port: r.spec.Port}},
+	}}}); err != nil {
+		return nil, fmt.Errorf("tunnel to %s: %w", machine, err)
+	}
+	if err := s.Send(&insidepb.TunnelRequest{Request: &insidepb.TunnelRequest_Chunk{Chunk: &insidepb.Chunk{Bytes: []byte(req)}}}); err != nil {
+		return nil, fmt.Errorf("tunnel to %s: %w", machine, err)
+	}
+	var b bytes.Buffer
+	for {
+		c, err := s.Recv()
+		if errors.Is(err, io.EOF) {
+			break
+		}
+		if err != nil {
+			return nil, fmt.Errorf("tunnel to %s:%d: %w", machine, r.spec.Port, err)
+		}
+		b.Write(c.GetBytes())
+	}
+	_ = s.CloseSend()
+	resp, err := http.ReadResponse(bufio.NewReader(&b), nil)
+	if err != nil {
+		return nil, fmt.Errorf("GET %s on %s:%d: %w", path, machine, r.spec.Port, err)
+	}
+	return resp, nil
+}
+
+// readFile reads a file inside the machine with cat, over Inside/Exec.
+// Fs/Read does not serve /proc, so the image needs a cat.
+func (r *run) readFile(ctx context.Context, machine, path string) (string, error) {
+	res, err := r.exec(ctx, machine, []string{"cat", path})
+	if err != nil {
+		return "", err
+	}
+	if !res.ok() {
+		return "", fmt.Errorf("cat %s in %s: %s: %s", path, machine, res, strings.TrimSpace(res.output))
+	}
+	return res.output, nil
+}
 
 type execResult struct {
 	code   int32

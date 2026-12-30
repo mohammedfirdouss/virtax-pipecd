@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net"
+	"net/http"
 	"sync"
 	"testing"
 
@@ -42,6 +43,8 @@ type cluster struct {
 	portNumber uint32
 	// exec answers Inside/Exec with an exit code and output.
 	exec func(machine string, command []string) (int32, string)
+	// health is the HTTP status the app answers over Inside/Tunnel.
+	health int
 }
 
 func newCluster(t *testing.T) (*cluster, *virtax.Client) {
@@ -53,6 +56,7 @@ func newCluster(t *testing.T) (*cluster, *virtax.Client) {
 		networks: map[string]*vxmachinepb.Network{},
 		ports:    map[string]*vxclusterpb.PublicPort{},
 		exec:     func(string, []string) (int32, string) { return 0, "" },
+		health:   200,
 	}
 	lis := bufconn.Listen(1 << 20)
 	srv := grpc.NewServer()
@@ -363,6 +367,17 @@ func (c networkSrv) Remove(_ context.Context, r *networkpb.RemoveRequest) (*netw
 	return &networkpb.RemoveAnswer{Removed: r.GetNetwork()}, nil
 }
 
+func (c machineSrv) Plug(_ context.Context, r *machinepb.PlugRequest) (*vxclusterpb.Placed, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	m, ok := c.machines[r.GetMachine()]
+	if !ok {
+		return nil, missing("machine", r.GetMachine())
+	}
+	m.Shape.Devices = append(m.Shape.Devices, r.GetDevice())
+	return m, nil
+}
+
 type portSrv struct {
 	portpb.UnimplementedPortServer
 	*cluster
@@ -408,6 +423,16 @@ func (c portSrv) Point(_ context.Context, r *portpb.PointRequest) (*vxclusterpb.
 	return p, nil
 }
 
+func (c portSrv) Release(_ context.Context, r *portpb.ReleaseRequest) (*portpb.ReleaseAnswer, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if _, ok := c.ports[r.GetPort()]; !ok {
+		return nil, missing("port", r.GetPort())
+	}
+	delete(c.ports, r.GetPort())
+	return &portpb.ReleaseAnswer{}, nil
+}
+
 type rangeSrv struct {
 	rangepb.UnimplementedRangeServer
 }
@@ -443,4 +468,24 @@ func (c insideSrv) Exec(s grpc.BidiStreamingServer[insidepb.ExecRequest, insidep
 		}
 	}
 	return s.Send(&insidepb.Written{Written: &insidepb.Written_Exited{Exited: &insidepb.Exited{Exited: &insidepb.Exited_Code{Code: code}}}})
+}
+
+// Tunnel answers one HTTP request with the cluster's health status.
+func (c insideSrv) Tunnel(s grpc.BidiStreamingServer[insidepb.TunnelRequest, insidepb.Chunk]) error {
+	first, err := s.Recv()
+	if err != nil {
+		return err
+	}
+	c.mu.Lock()
+	_, ok := c.machines[first.GetStart().GetMachine()]
+	code := c.health
+	c.mu.Unlock()
+	if !ok {
+		return missing("machine", first.GetStart().GetMachine())
+	}
+	if _, err := s.Recv(); err != nil {
+		return err
+	}
+	resp := fmt.Sprintf("HTTP/1.0 %d %s\r\nContent-Length: 0\r\n\r\n", code, http.StatusText(code))
+	return s.Send(&insidepb.Chunk{Bytes: []byte(resp)})
 }
