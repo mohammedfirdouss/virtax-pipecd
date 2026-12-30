@@ -20,6 +20,7 @@ const (
 	StagePoint    = "VIRTAX_POINT"
 	StageCanary   = "VIRTAX_CANARY"
 	StagePromote  = "VIRTAX_PROMOTE"
+	StageRestore  = "VIRTAX_RESTORE"
 	StageRollback = "VIRTAX_ROLLBACK"
 )
 
@@ -31,13 +32,14 @@ type stage struct {
 }
 
 // stageOrder is the registry's key order, as FetchDefinedStages reports it.
-var stageOrder = []string{StageRehearse, StagePoint, StageCanary, StagePromote, StageRollback}
+var stageOrder = []string{StageRehearse, StagePoint, StageCanary, StagePromote, StageRestore, StageRollback}
 
 var stages = map[string]stage{
 	StageRehearse: {description: "Boot the new image on a copy of live data, on a sealed network, and run the rehearse command", exec: (*run).rehearse},
 	StagePoint:    {description: "Capture a point of the live machine for rollback", exec: (*run).point},
 	StageCanary:   {description: "Start the new version behind the canary port and check it", exec: (*run).canary},
 	StagePromote:  {description: "Route the main port to the new version and remove the old machine", exec: (*run).promote},
+	StageRestore:  {description: "Start the kept point of the version in image and route the main port to it", exec: (*run).restore},
 	StageRollback: {description: "Restore the recorded point and route the main port to it", rollback: true, exec: (*run).rollback},
 }
 
@@ -147,6 +149,9 @@ func executeStage(ctx context.Context, targets []*sdk.DeployTarget[DeployTargetC
 		deployment: in.Request.Deployment.ID,
 		meta:       in.Client,
 		log:        in.Client.LogPersister(),
+	}
+	if running, err := in.Request.RunningDeploymentSource.AppConfig(); err == nil && running.Spec != nil {
+		r.runningImage = running.Spec.Image
 	}
 	return s.exec(r, ctx)
 }

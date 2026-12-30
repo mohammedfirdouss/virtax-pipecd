@@ -21,14 +21,15 @@ virtax can capture a running machine as a **point** (a snapshot of its memory an
 
 ## How a release works
 
-The plugin adds five stages to PipeCD.
+The plugin adds six stages to PipeCD.
 
 | Stage | What it does |
 | --- | --- |
 | `VIRTAX_REHEARSE` | 1. Captures a point of the live machine.<br>2. Copies the point's data disk.<br>3. Boots the **new** image with that copy mounted, on a new network with outbound traffic blocked.<br>4. Runs `rehearse.command`, for example a database migration.<br>5. Fails the deployment if the command exits non-zero.<br>6. Deletes the machine, disks, point and network either way.<br>The live machine is never changed. |
-| `VIRTAX_POINT` | Captures a point of the live machine and records its ID for rollback. |
+| `VIRTAX_POINT` | Captures a point of the live machine and records its ID for rollback. The point is labelled with the version (image tag) the live machine runs. |
 | `VIRTAX_CANARY` | Starts the new version on a copy of the live data disk and routes a separate canary port to it. Checks it every `interval` for `duration` with:<br>- an HTTP GET to `httpPath`<br>- an optional `command` run inside the machine<br>- a memory limit (`maxMemoryMiB`) |
-| `VIRTAX_PROMOTE` | Points the main port at the new machine with one `Port/Point` call. Then removes the old machine, the canary port and older rollback points. |
+| `VIRTAX_PROMOTE` | Points the main port at the new machine with one `Port/Point` call. Then removes the old machine and the canary port, and keeps only the newest `keepPoints` rollback points. |
+| `VIRTAX_RESTORE` | Brings back an earlier release: starts a machine from the newest kept point of the version in `image` and points the main port at it. Fails before changing anything if no kept point has that version. See [Going back further](#going-back-further). |
 | `VIRTAX_ROLLBACK` | Added by PipeCD when a stage fails or a deployment is cancelled with rollback.<br>- If the new version never took the main port, it only removes the new machine.<br>- Otherwise it starts a machine from the recorded point and points the main port back at it. |
 
 The **live machine** is whatever the main port points to. The plugin asks virtax on every stage, so its view cannot drift from what users see.
@@ -45,9 +46,22 @@ flowchart LR
   main -- cancelled / later failure --> rb2["restore v1 from point<br/>main port → v1"]
 ```
 
+### Going back further
+
+`VIRTAX_ROLLBACK` only undoes the current deployment. To go back two or three releases, commit an app config with the earlier tag in `image` and this pipeline:
+
+```yaml
+  pipeline:
+    stages:
+      - name: VIRTAX_POINT     # so the restore itself can be rolled back
+      - name: VIRTAX_RESTORE
+```
+
+PipeCD deploys it like any other commit, and Git and the PipeCD UI both show the restored version. The restored machine has the data it had when its point was captured; later writes are not in it. [`plugin/README.md`](plugin/README.md#going-back-to-an-earlier-release) explains the design.
+
 ## Results on a real cluster
 
-All five stages ran through PipeCD on a real virtax 0.1.27 cluster on 30 Dec 2026. The demo app was **PayLane**, a small payment ledger that keeps its data on a separate disk ([`demo/paylane`](demo/paylane)).
+`VIRTAX_REHEARSE`, `VIRTAX_POINT`, `VIRTAX_CANARY`, `VIRTAX_PROMOTE` and `VIRTAX_ROLLBACK` ran through PipeCD on a real virtax 0.1.27 cluster on 30 Dec 2026. `VIRTAX_RESTORE` has not run on a real cluster yet. The demo app was **PayLane**, a small payment ledger that keeps its data on a separate disk ([`demo/paylane`](demo/paylane)).
 
 | Release | What happened |
 | --- | --- |
@@ -218,6 +232,7 @@ spec:
 | `cpus` | no | `1` | vCPUs per machine. |
 | `memoryMiB` | no | `512` | Memory per machine. |
 | `args` | no | image CMD | Arguments passed to the image entrypoint. |
+| `keepPoints` | no | `3` | Rollback points kept, newest first. Sets how many earlier releases `VIRTAX_RESTORE` can bring back. |
 | `data.mountAt` | with `rehearse` | | Where the app keeps its state. Must be an absolute path. |
 | `data.sizeMiB` | no | `1024` | Size of the empty data disk created on the first deployment. |
 | `rehearse.command` | with `rehearse` | | Command run in the new version against the copied data. |
@@ -263,7 +278,8 @@ The client is a direct mapping of the RPCs, so the [virtax API reference](https:
 
 - **No weighted traffic split.** A virtax port routes to exactly one machine, so the canary gets its own port instead of a share of the main port's traffic.
 - **Writes to live after the copy are not carried over.** A release machine starts on a copy of live data taken when the machine is created. Writes to the live machine after that copy are lost on promote.
-- **Rollback restores the state at the point.** Data written after the point was captured is not in the restored machine.
+- **Rollback and restore bring back the state at the point.** Data written after the point was captured is not in the restored machine.
+- **Kept points cost storage.** Each kept point holds frozen copies of a machine's disks and memory.
 - **No rollback without a point.** If the new version holds the main port and no `VIRTAX_POINT` ran, `VIRTAX_ROLLBACK` fails and leaves the new version in place.
 - **One deploy target per app.**
 - **Single-node testing only.** The end-to-end run used one node, not a multi-node cluster.

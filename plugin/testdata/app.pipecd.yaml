@@ -16,6 +16,7 @@ spec:
       cpus: 2
       memoryMiB: 1024
       args: ["notes", "serve"]
+      keepPoints: 5
       data:
         mountAt: /var/lib/notes
         sizeMiB: 2048
