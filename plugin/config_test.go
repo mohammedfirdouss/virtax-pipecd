@@ -6,6 +6,7 @@ import (
 	"time"
 
 	sdk "github.com/pipe-cd/piped-plugin-sdk-go"
+	"github.com/pipe-cd/piped-plugin-sdk-go/unit"
 )
 
 func TestAppSpecParses(t *testing.T) {
@@ -52,6 +53,10 @@ func TestAppSpecValidate(t *testing.T) {
 		"relative mount":    {AppSpec{Name: "a", Image: "x", Port: 1, Data: &DataSpec{MountAt: "data"}}, "data.mountAt must be an absolute path"},
 		"empty canary":      {AppSpec{Name: "a", Image: "x", Port: 1, Canary: &CanarySpec{}}, "canary needs"},
 		"relative path":     {AppSpec{Name: "a", Image: "x", Port: 1, Canary: &CanarySpec{HTTPPath: "health"}}, "must start with /"},
+		"root mount":        {AppSpec{Name: "a", Image: "x", Port: 1, Data: &DataSpec{MountAt: "/"}}, "other than /"},
+		"empty command":     {AppSpec{Name: "a", Image: "x", Port: 1, Data: &DataSpec{MountAt: "/d"}, Rehearse: &RehearseSpec{Command: []string{""}}}, "rehearse.command"},
+		"negative timeout":  {AppSpec{Name: "a", Image: "x", Port: 1, Data: &DataSpec{MountAt: "/d"}, Rehearse: &RehearseSpec{Command: []string{"true"}, Timeout: unit.Duration(-time.Second)}}, "rehearse.timeout"},
+		"negative interval": {AppSpec{Name: "a", Image: "x", Port: 1, Canary: &CanarySpec{HTTPPath: "/h", Interval: unit.Duration(-5 * time.Second)}}, "must not be negative"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			err := tc.spec.Validate()

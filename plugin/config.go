@@ -74,12 +74,15 @@ func (s *AppSpec) Validate() error {
 	if s.Port == 0 || s.Port > 65535 {
 		errs = append(errs, fmt.Errorf("port must be 1-65535, got %d", s.Port))
 	}
-	if d := s.Data; d != nil && !strings.HasPrefix(d.MountAt, "/") {
-		errs = append(errs, fmt.Errorf("data.mountAt must be an absolute path, got %q", d.MountAt))
+	if d := s.Data; d != nil && (!strings.HasPrefix(d.MountAt, "/") || d.MountAt == "/") {
+		errs = append(errs, fmt.Errorf("data.mountAt must be an absolute path other than /, got %q", d.MountAt))
 	}
 	if r := s.Rehearse; r != nil {
-		if len(r.Command) == 0 {
+		if len(r.Command) == 0 || r.Command[0] == "" {
 			errs = append(errs, errors.New("rehearse.command is required"))
+		}
+		if r.Timeout.Duration() < 0 {
+			errs = append(errs, errors.New("rehearse.timeout must not be negative"))
 		}
 		if s.Data == nil {
 			errs = append(errs, errors.New("rehearse needs data.mountAt: it runs against a copy of the live data disk"))
@@ -88,6 +91,9 @@ func (s *AppSpec) Validate() error {
 	if c := s.Canary; c != nil {
 		if c.HTTPPath == "" && len(c.Command) == 0 && c.MaxMemoryMiB == 0 {
 			errs = append(errs, errors.New("canary needs httpPath, command or maxMemoryMiB"))
+		}
+		if c.Duration.Duration() < 0 || c.Interval.Duration() < 0 {
+			errs = append(errs, errors.New("canary.duration and canary.interval must not be negative"))
 		}
 		if c.HTTPPath != "" && !strings.HasPrefix(c.HTTPPath, "/") {
 			errs = append(errs, fmt.Errorf("canary.httpPath must start with /, got %q", c.HTTPPath))
