@@ -15,7 +15,6 @@ import (
 
 	clusterpb "github.com/mohammedfirdouss/virtax-pipecd/virtax/gen/control/cluster"
 	diskpb "github.com/mohammedfirdouss/virtax-pipecd/virtax/gen/control/disk"
-	fspb "github.com/mohammedfirdouss/virtax-pipecd/virtax/gen/control/fs"
 	insidepb "github.com/mohammedfirdouss/virtax-pipecd/virtax/gen/control/inside"
 	machinepb "github.com/mohammedfirdouss/virtax-pipecd/virtax/gen/control/machine"
 	networkpb "github.com/mohammedfirdouss/virtax-pipecd/virtax/gen/control/network"
@@ -34,7 +33,6 @@ type Client struct {
 	Port    portpb.PortClient
 	Range   rangepb.RangeClient
 	Inside  insidepb.InsideClient
-	Fs      fspb.FsClient
 	Cluster clusterpb.ClusterClient
 }
 
@@ -99,7 +97,6 @@ func New(conn *grpc.ClientConn) *Client {
 		Port:    portpb.NewPortClient(conn),
 		Range:   rangepb.NewRangeClient(conn),
 		Inside:  insidepb.NewInsideClient(conn),
-		Fs:      fspb.NewFsClient(conn),
 		Cluster: clusterpb.NewClusterClient(conn),
 	}
 }
