@@ -1,0 +1,67 @@
+# (a) before: nothing deployed  (recorded 13:55:49 UTC)
+$ vx machine list
+No machines.
+
+# (a) after: v1 live  (recorded 13:58:19 UTC)
+$ vx machine list
+ID                        NAME              KIND  PHASE    CPUS  MEMORY   WORKER
+mch_6de8cd54e9ca10e1bfd9  paylane-82ae6555  oci   running  1     512 MiB  worker-0
+# (b) before: v1 live  (recorded 13:59:24 UTC)
+$ vx machine list
+ID                        NAME              KIND  PHASE    CPUS  MEMORY   WORKER
+mch_6de8cd54e9ca10e1bfd9  paylane-82ae6555  oci   running  1     512 MiB  worker-0
+
+# (b) during VIRTAX_REHEARSE: v2 boots beside live  (recorded 14:00:01 UTC)
+$ vx machine list
+ID                        NAME                       KIND  PHASE              CPUS  MEMORY   WORKER
+mch_6de8cd54e9ca10e1bfd9  paylane-82ae6555           oci   running            1     512 MiB  worker-0
+mch_9d58c0eb99ccc38493c6  paylane-rehearse-155b86ac  oci   stopped → running  1     512 MiB  worker-0
+
+# (b) after: rehearsal removed, v1 untouched  (recorded 14:00:19 UTC)
+$ vx machine list
+ID                        NAME              KIND  PHASE    CPUS  MEMORY   WORKER
+mch_6de8cd54e9ca10e1bfd9  paylane-82ae6555  oci   running  1     512 MiB  worker-0
+# (c) before: v1 live  (recorded 14:00:59 UTC)
+$ vx machine list
+ID                        NAME              KIND  PHASE    CPUS  MEMORY   WORKER
+mch_6de8cd54e9ca10e1bfd9  paylane-82ae6555  oci   running  1     512 MiB  worker-0
+
+# (c) during VIRTAX_CANARY: v2.1 beside live  (recorded 14:02:29 UTC)
+$ vx machine list
+ID                        NAME              KIND  PHASE    CPUS  MEMORY   WORKER
+mch_6de8cd54e9ca10e1bfd9  paylane-82ae6555  oci   running  1     512 MiB  worker-0
+mch_37a6bdb0189e2246ba3d  paylane-1a1093f4  oci   running  1     512 MiB  worker-0
+
+# (c) after: canary removed, v1 still live  (recorded 14:02:49 UTC)
+$ vx machine list
+ID                        NAME              KIND  PHASE    CPUS  MEMORY   WORKER
+mch_6de8cd54e9ca10e1bfd9  paylane-82ae6555  oci   running  1     512 MiB  worker-0
+# (d) before: v1 live  (recorded 14:03:19 UTC)
+$ vx machine list
+ID                        NAME              KIND  PHASE    CPUS  MEMORY   WORKER
+mch_6de8cd54e9ca10e1bfd9  paylane-82ae6555  oci   running  1     512 MiB  worker-0
+
+# (d) during VIRTAX_CANARY: v2.2 beside live  (recorded 14:04:29 UTC)
+$ vx machine list
+ID                        NAME              KIND  PHASE    CPUS  MEMORY   WORKER
+mch_6de8cd54e9ca10e1bfd9  paylane-82ae6555  oci   running  1     512 MiB  worker-0
+mch_4c48bef37108eb1931e0  paylane-76e13338  oci   running  1     512 MiB  worker-0
+
+# (d) after promote + approval: v2.2 live, v1 gone  (recorded 14:06:59 UTC)
+$ vx machine list
+ID                        NAME              KIND  PHASE    CPUS  MEMORY   WORKER
+mch_4c48bef37108eb1931e0  paylane-76e13338  oci   running  1     512 MiB  worker-0
+# (e) before: v2.2 live  (recorded 14:07:19 UTC)
+$ vx machine list
+ID                        NAME              KIND  PHASE    CPUS  MEMORY   WORKER
+mch_4c48bef37108eb1931e0  paylane-76e13338  oci   running  1     512 MiB  worker-0
+
+# (e) after promote, waiting for approval: v2.3 live  (recorded 14:08:59 UTC)
+$ vx machine list
+ID                        NAME              KIND  PHASE    CPUS  MEMORY   WORKER
+mch_f057aaeba7e31ae86f34  paylane-b03801a8  oci   running  1     512 MiB  worker-0
+
+# (e) after cancel with rollback: v2.2 restored from the point  (recorded 14:09:34 UTC)
+$ vx machine list
+ID                        NAME                      KIND  PHASE    CPUS  MEMORY   WORKER
+mch_38b5b7444aeb8a74fb8a  paylane-restore-b03801a8  oci   running  1     512 MiB  worker-0

@@ -1,0 +1,139 @@
+== (a) VIRTAX_POINT
+[2026-12-30 14:57:59 +01:00] No live machine yet: nothing to capture. Skipping.
+
+== (a) VIRTAX_PROMOTE
+[2026-12-30 14:58:04 +01:00] Nothing is live yet: made an empty data disk dsk_849d8be7684080d3b109 for /var/lib/paylane
+[2026-12-30 14:58:06 +01:00] Created paylane-82ae6555 (mch_6de8cd54e9ca10e1bfd9) from 10.33.143.191:5000/paylane:v1
+[2026-12-30 14:58:08 +01:00] Allocated the main port 10.33.143.191:31828
+[2026-12-30 14:58:08 +01:00] Main port 10.33.143.191:31828 routes to mch_6de8cd54e9ca10e1bfd9
+
+== (b) VIRTAX_REHEARSE
+[2026-12-30 14:59:59 +01:00] Captured point pnt_2bc61e4d9925b9fe276b of the live machine mch_6de8cd54e9ca10e1bfd9
+[2026-12-30 14:59:59 +01:00] Copied the live data disk to dsk_81b11c559936dbc1680d
+[2026-12-30 15:00:03 +01:00] Booted mch_9d58c0eb99ccc38493c6 from the new version 10.33.143.191:5000/paylane:v2 on the sealed network net_b358c7bebb6234a5163d (egress: none), live data at /var/lib/paylane
+[2026-12-30 15:00:03 +01:00] Running "paylane migrate" in the new version
+[2026-12-30 15:00:03 +01:00] paylane v2: ledger at /var/lib/paylane is schema "1", this version wants 2
+    paylane v2: migration failed: row p3: cannot parse amount "imported:7,20 EUR"
+[2026-12-30 15:00:13 +01:00] Removed the rehearsal machine, its disks, the point and the network
+[2026-12-30 15:00:13 +01:00] VIRTAX_REHEARSE failed: rehearsal failed: exit code 1
+
+== (b) VIRTAX_ROLLBACK
+[2026-12-30 15:00:13 +01:00] The main port still routes to "mch_6de8cd54e9ca10e1bfd9": the new version never served it
+
+== (c) VIRTAX_REHEARSE
+[2026-12-30 15:01:59 +01:00] Captured point pnt_51a6d5172165afe9f52f of the live machine mch_6de8cd54e9ca10e1bfd9
+[2026-12-30 15:01:59 +01:00] Copied the live data disk to dsk_06105d6410d969b776d3
+[2026-12-30 15:02:03 +01:00] Booted mch_1c0fe81b756af9572253 from the new version 10.33.143.191:5000/paylane:v2.1 on the sealed network net_98c526e6cc8753d62093 (egress: none), live data at /var/lib/paylane
+[2026-12-30 15:02:03 +01:00] Running "paylane migrate" in the new version
+[2026-12-30 15:02:03 +01:00] paylane v2.1: ledger at /var/lib/paylane is schema "1", this version wants 2
+    migrated 6 rows to schema 2
+[2026-12-30 15:02:03 +01:00] Rehearsal of 10.33.143.191:5000/paylane:v2.1 passed against a copy of live data (exit code 0)
+[2026-12-30 15:02:13 +01:00] Removed the rehearsal machine, its disks, the point and the network
+
+== (c) VIRTAX_POINT
+[2026-12-30 15:02:18 +01:00] Captured point pnt_100508d05325c38ad4f0 of mch_6de8cd54e9ca10e1bfd9 for rollback
+
+== (c) VIRTAX_CANARY
+[2026-12-30 15:02:23 +01:00] Copied the data disk of the live machine mch_6de8cd54e9ca10e1bfd9 (point pnt_99469c7e3bdd498d6ead)
+[2026-12-30 15:02:25 +01:00] Created paylane-1a1093f4 (mch_37a6bdb0189e2246ba3d) from 10.33.143.191:5000/paylane:v2.1
+[2026-12-30 15:02:27 +01:00] Allocated the canary port 10.33.143.191:31536
+[2026-12-30 15:02:27 +01:00] Canary port 10.33.143.191:31536 routes to mch_37a6bdb0189e2246ba3d
+[2026-12-30 15:02:27 +01:00] Memory 34 MiB of at most 200 MiB
+[2026-12-30 15:02:29 +01:00] Memory 68 MiB of at most 200 MiB
+[2026-12-30 15:02:31 +01:00] Memory 99 MiB of at most 200 MiB
+[2026-12-30 15:02:33 +01:00] Memory 131 MiB of at most 200 MiB
+[2026-12-30 15:02:35 +01:00] Memory 166 MiB of at most 200 MiB
+[2026-12-30 15:02:37 +01:00] Memory 197 MiB of at most 200 MiB
+[2026-12-30 15:02:39 +01:00] VIRTAX_CANARY failed: check 7: memory 228 MiB is over the 200 MiB limit
+
+== (c) VIRTAX_ROLLBACK
+[2026-12-30 15:02:43 +01:00] The main port still routes to "mch_6de8cd54e9ca10e1bfd9": the new version never served it
+[2026-12-30 15:02:43 +01:00] Released the canary port 10.33.143.191:31536
+[2026-12-30 15:02:44 +01:00] Removed the new machine mch_37a6bdb0189e2246ba3d
+
+== (d) VIRTAX_REHEARSE
+[2026-12-30 15:03:59 +01:00] Captured point pnt_600698cc70086b7c096a of the live machine mch_6de8cd54e9ca10e1bfd9
+[2026-12-30 15:03:59 +01:00] Copied the live data disk to dsk_7291ca3187ea91bfa5e7
+[2026-12-30 15:04:03 +01:00] Booted mch_f48e86e7592355a2d87d from the new version 10.33.143.191:5000/paylane:v2.2 on the sealed network net_4f1d6b3c01053f941de0 (egress: none), live data at /var/lib/paylane
+[2026-12-30 15:04:03 +01:00] Running "paylane migrate" in the new version
+[2026-12-30 15:04:03 +01:00] paylane v2.2: ledger at /var/lib/paylane is schema "1", this version wants 2
+    migrated 6 rows to schema 2
+[2026-12-30 15:04:03 +01:00] Rehearsal of 10.33.143.191:5000/paylane:v2.2 passed against a copy of live data (exit code 0)
+[2026-12-30 15:04:13 +01:00] Removed the rehearsal machine, its disks, the point and the network
+
+== (d) VIRTAX_POINT
+[2026-12-30 15:04:13 +01:00] Captured point pnt_3c72cf158802e37673d9 of mch_6de8cd54e9ca10e1bfd9 for rollback
+
+== (d) VIRTAX_CANARY
+[2026-12-30 15:04:18 +01:00] Copied the data disk of the live machine mch_6de8cd54e9ca10e1bfd9 (point pnt_2d55e725b7a6fcb40841)
+[2026-12-30 15:04:20 +01:00] Created paylane-76e13338 (mch_4c48bef37108eb1931e0) from 10.33.143.191:5000/paylane:v2.2
+[2026-12-30 15:04:22 +01:00] Allocated the canary port 10.33.143.191:32039
+[2026-12-30 15:04:22 +01:00] Canary port 10.33.143.191:32039 routes to mch_4c48bef37108eb1931e0
+[2026-12-30 15:04:22 +01:00] Memory 33 MiB of at most 200 MiB
+[2026-12-30 15:04:24 +01:00] Memory 33 MiB of at most 200 MiB
+[2026-12-30 15:04:26 +01:00] Memory 33 MiB of at most 200 MiB
+[2026-12-30 15:04:28 +01:00] Memory 34 MiB of at most 200 MiB
+[2026-12-30 15:04:30 +01:00] Memory 34 MiB of at most 200 MiB
+[2026-12-30 15:04:32 +01:00] Memory 34 MiB of at most 200 MiB
+[2026-12-30 15:04:34 +01:00] Memory 34 MiB of at most 200 MiB
+[2026-12-30 15:04:36 +01:00] Memory 34 MiB of at most 200 MiB
+[2026-12-30 15:04:38 +01:00] Memory 34 MiB of at most 200 MiB
+[2026-12-30 15:04:40 +01:00] Memory 34 MiB of at most 200 MiB
+[2026-12-30 15:04:42 +01:00] Memory 34 MiB of at most 200 MiB
+[2026-12-30 15:04:42 +01:00] Canary passed 11 checks over 20s
+
+== (d) VIRTAX_PROMOTE
+[2026-12-30 15:04:43 +01:00] Main port 10.33.143.191:31828 routes to mch_4c48bef37108eb1931e0
+[2026-12-30 15:04:44 +01:00] Removed the old machine mch_6de8cd54e9ca10e1bfd9
+[2026-12-30 15:04:44 +01:00] Released the canary port 10.33.143.191:32039
+[2026-12-30 15:04:44 +01:00] Removed the rollback point pnt_100508d05325c38ad4f0 of deployment 1a1093f4-fd18-429c-9639-a868a5bd2523
+
+== (d) WAIT_APPROVAL
+[2026-12-30 15:04:48 +01:00] Waiting for approval from at least 1 user(s)...
+[2026-12-30 15:06:58 +01:00] Got approval from "admin"
+[2026-12-30 15:06:58 +01:00] Received all needed approvals
+[2026-12-30 15:06:58 +01:00] This stage has been approved by 1 user(s) (admin)
+
+== (e) VIRTAX_REHEARSE
+[2026-12-30 15:07:59 +01:00] Captured point pnt_78e2536c02d8ab98f480 of the live machine mch_4c48bef37108eb1931e0
+[2026-12-30 15:07:59 +01:00] Copied the live data disk to dsk_53929ddc69f8900ac5eb
+[2026-12-30 15:08:03 +01:00] Booted mch_e298534d54de347fecd3 from the new version 10.33.143.191:5000/paylane:v2.3 on the sealed network net_1ac598f8127115731d84 (egress: none), live data at /var/lib/paylane
+[2026-12-30 15:08:03 +01:00] Running "paylane migrate" in the new version
+[2026-12-30 15:08:03 +01:00] paylane v2.3: ledger at /var/lib/paylane is schema "2", this version wants 2
+    nothing to migrate
+[2026-12-30 15:08:03 +01:00] Rehearsal of 10.33.143.191:5000/paylane:v2.3 passed against a copy of live data (exit code 0)
+[2026-12-30 15:08:13 +01:00] Removed the rehearsal machine, its disks, the point and the network
+
+== (e) VIRTAX_POINT
+[2026-12-30 15:08:13 +01:00] Captured point pnt_20e4d932e9b847037a06 of mch_4c48bef37108eb1931e0 for rollback
+
+== (e) VIRTAX_CANARY
+[2026-12-30 15:08:18 +01:00] Copied the data disk of the live machine mch_4c48bef37108eb1931e0 (point pnt_9bfce71381d2d6a091a7)
+[2026-12-30 15:08:20 +01:00] Created paylane-b03801a8 (mch_f057aaeba7e31ae86f34) from 10.33.143.191:5000/paylane:v2.3
+[2026-12-30 15:08:22 +01:00] Allocated the canary port 10.33.143.191:32151
+[2026-12-30 15:08:22 +01:00] Canary port 10.33.143.191:32151 routes to mch_f057aaeba7e31ae86f34
+[2026-12-30 15:08:22 +01:00] Memory 34 MiB of at most 200 MiB
+[2026-12-30 15:08:24 +01:00] Memory 34 MiB of at most 200 MiB
+[2026-12-30 15:08:26 +01:00] Memory 34 MiB of at most 200 MiB
+[2026-12-30 15:08:28 +01:00] Memory 34 MiB of at most 200 MiB
+[2026-12-30 15:08:30 +01:00] Memory 34 MiB of at most 200 MiB
+[2026-12-30 15:08:32 +01:00] Memory 34 MiB of at most 200 MiB
+[2026-12-30 15:08:34 +01:00] Memory 34 MiB of at most 200 MiB
+[2026-12-30 15:08:36 +01:00] Memory 34 MiB of at most 200 MiB
+[2026-12-30 15:08:38 +01:00] Memory 34 MiB of at most 200 MiB
+[2026-12-30 15:08:40 +01:00] Memory 34 MiB of at most 200 MiB
+[2026-12-30 15:08:42 +01:00] Memory 34 MiB of at most 200 MiB
+[2026-12-30 15:08:42 +01:00] Canary passed 11 checks over 20s
+
+== (e) VIRTAX_PROMOTE
+[2026-12-30 15:08:43 +01:00] Main port 10.33.143.191:31828 routes to mch_f057aaeba7e31ae86f34
+[2026-12-30 15:08:44 +01:00] Removed the old machine mch_4c48bef37108eb1931e0
+[2026-12-30 15:08:44 +01:00] Released the canary port 10.33.143.191:32151
+[2026-12-30 15:08:44 +01:00] Removed the rollback point pnt_3c72cf158802e37673d9 of deployment 76e13338-93cf-445c-8022-3e564955de31
+
+== (e) VIRTAX_ROLLBACK
+[2026-12-30 15:09:29 +01:00] Started mch_38b5b7444aeb8a74fb8a from point pnt_20e4d932e9b847037a06 in 205ms (disk copy, create, until running)
+[2026-12-30 15:09:29 +01:00] Routed the main port to it in 2ms
+[2026-12-30 15:09:30 +01:00] Restored point pnt_20e4d932e9b847037a06 as mch_38b5b7444aeb8a74fb8a and routed the main port to it in 272ms
+[2026-12-30 15:09:30 +01:00] Removed the new machine mch_f057aaeba7e31ae86f34
+
