@@ -36,6 +36,11 @@ type cluster struct {
 	machines map[string]*vxclusterpb.Placed
 	starts   map[string]*vxmachinepb.Start
 	disks    map[string]*vxmachinepb.Disk
+	// image is the image a disk was made from; copyOf the disk it copies or
+	// freezes; size the size an empty disk was made with.
+	image    map[string]string
+	copyOf   map[string]string
+	size     map[string]uint64
 	points   map[string]*vxmachinepb.Point
 	networks map[string]*vxmachinepb.Network
 	ports    map[string]*vxclusterpb.PublicPort
@@ -52,6 +57,9 @@ func newCluster(t *testing.T) (*cluster, *virtax.Client) {
 		machines: map[string]*vxclusterpb.Placed{},
 		starts:   map[string]*vxmachinepb.Start{},
 		disks:    map[string]*vxmachinepb.Disk{},
+		image:    map[string]string{},
+		copyOf:   map[string]string{},
+		size:     map[string]uint64{},
 		points:   map[string]*vxmachinepb.Point{},
 		networks: map[string]*vxmachinepb.Network{},
 		ports:    map[string]*vxclusterpb.PublicPort{},
@@ -134,6 +142,13 @@ func (c machineSrv) Create(_ context.Context, r *machinepb.CreateRequest) (*vxcl
 	if d, ok := c.disks[boot]; !ok || d.Frozen {
 		return nil, status.Errorf(codes.FailedPrecondition, "boot disk %s missing or frozen", boot)
 	}
+	for _, d := range r.GetDevices() {
+		if b := d.GetBlock(); b != nil {
+			if disk, ok := c.disks[b.GetDisk()]; !ok || disk.Frozen {
+				return nil, status.Errorf(codes.FailedPrecondition, "disk %s of %s missing or frozen", b.GetDisk(), b.GetName())
+			}
+		}
+	}
 	shape.Devices = append([]*vxmachinepb.Device{block("boot", boot)}, r.GetDevices()...)
 	m := &vxclusterpb.Placed{
 		Id: c.id("mch"), Name: r.GetDescribed().GetName(), Labels: r.GetDescribed().GetLabels().GetLabels(),
@@ -212,6 +227,7 @@ func (c machineSrv) Capture(_ context.Context, r *machinepb.CaptureRequest) (*vx
 		if b := d.GetBlock(); b != nil {
 			frozen := &vxmachinepb.Disk{Id: c.id("dsk"), Ready: true, Frozen: true}
 			c.disks[frozen.Id] = frozen
+			c.copyOf[frozen.Id] = b.GetDisk()
 			pt.Disks = append(pt.Disks, &vxmachinepb.PointDisk{Name: b.GetName(), Disk: frozen.Id})
 		}
 	}
@@ -230,10 +246,20 @@ func (c diskSrv) newDisk(d *vxmachinepb.Described) *vxmachinepb.Disk {
 	return disk
 }
 
+func (c diskSrv) Create(_ context.Context, r *diskpb.CreateRequest) (*vxmachinepb.Disk, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	d := c.newDisk(r.GetDescribed())
+	c.size[d.Id] = r.GetSize()
+	return d, nil
+}
+
 func (c diskSrv) FromImage(_ context.Context, r *diskpb.FromImageRequest) (*vxmachinepb.Disk, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	return c.newDisk(r.GetDescribed()), nil
+	d := c.newDisk(r.GetDescribed())
+	c.image[d.Id] = r.GetImage()
+	return d, nil
 }
 
 func (c diskSrv) Copy(_ context.Context, r *diskpb.CopyRequest) (*vxmachinepb.Disk, error) {
@@ -242,7 +268,9 @@ func (c diskSrv) Copy(_ context.Context, r *diskpb.CopyRequest) (*vxmachinepb.Di
 	if _, ok := c.disks[r.GetDisk()]; !ok {
 		return nil, missing("disk", r.GetDisk())
 	}
-	return c.newDisk(r.GetDescribed()), nil
+	d := c.newDisk(r.GetDescribed())
+	c.copyOf[d.Id] = r.GetDisk()
+	return d, nil
 }
 
 func (c diskSrv) Ready(_ context.Context, r *diskpb.ReadyRequest) (*vxmachinepb.Disk, error) {
@@ -365,17 +393,6 @@ func (c networkSrv) Remove(_ context.Context, r *networkpb.RemoveRequest) (*netw
 	}
 	delete(c.networks, r.GetNetwork())
 	return &networkpb.RemoveAnswer{Removed: r.GetNetwork()}, nil
-}
-
-func (c machineSrv) Plug(_ context.Context, r *machinepb.PlugRequest) (*vxclusterpb.Placed, error) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	m, ok := c.machines[r.GetMachine()]
-	if !ok {
-		return nil, missing("machine", r.GetMachine())
-	}
-	m.Shape.Devices = append(m.Shape.Devices, r.GetDevice())
-	return m, nil
 }
 
 type portSrv struct {

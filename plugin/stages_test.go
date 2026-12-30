@@ -10,7 +10,9 @@ import (
 	"time"
 
 	"github.com/pipe-cd/piped-plugin-sdk-go/unit"
+	"google.golang.org/protobuf/proto"
 
+	vxclusterpb "github.com/mohammedfirdouss/virtax-pipecd/virtax/gen/cluster"
 	vxmachinepb "github.com/mohammedfirdouss/virtax-pipecd/virtax/gen/machine"
 )
 
@@ -70,10 +72,12 @@ func catProc(cmd []string) (string, bool) {
 	case "cat /proc/meminfo":
 		return meminfo, true
 	case "cat /proc/mounts":
-		return "/dev/vdb " + nextMount + " ext4 rw 0 0\n", true
+		return "/dev/vdb " + dataMount + " ext4 rw 0 0\n", true
 	}
 	return "", false
 }
+
+const dataMount = "/var/lib/notes"
 
 const meminfo = "MemTotal: 1048576 kB\nMemAvailable: 786432 kB\n" // 256 MiB used
 
@@ -100,6 +104,7 @@ func newEnv(t *testing.T) *env {
 		vx: vx,
 		spec: &AppSpec{
 			Name: "notes", Image: "ghcr.io/example/notes:v2", Port: 8080,
+			Data:     &DataSpec{MountAt: dataMount},
 			Rehearse: &RehearseSpec{Command: []string{"notes", "migrate"}},
 			Canary:   &CanarySpec{HTTPPath: "/healthz", MaxMemoryMiB: 300, Duration: unit.Duration(5 * time.Millisecond), Interval: unit.Duration(time.Millisecond)},
 		},
@@ -112,11 +117,12 @@ func newEnv(t *testing.T) *env {
 }
 
 // seedLive makes v1 the way an earlier deployment would have left it: a
-// running machine with the main port routed to it.
+// running machine with a data disk and the main port routed to it.
 func (e *env) seedLive(t *testing.T) string {
 	t.Helper()
 	ctx := context.Background()
 	prev := *e.run
+	prev.spec = &AppSpec{Name: "notes", Image: "ghcr.io/example/notes:v1", Port: 8080, Data: e.run.spec.Data}
 	prev.deployment = "dep-0001-000000"
 	m, err := prev.candidate(ctx)
 	if err != nil {
@@ -137,6 +143,16 @@ func (e *env) mainTarget(t *testing.T) string {
 	return p.GetTo().GetMachine()
 }
 
+// blockOf is the disk machine m has as block device name, and where it is mounted.
+func (e *env) blockOf(m, name string) (disk, mountAt string) {
+	for _, d := range e.c.machines[m].GetShape().GetDevices() {
+		if b := d.GetBlock(); b != nil && b.GetName() == name {
+			return b.GetDisk(), b.GetMountAt()
+		}
+	}
+	return "", ""
+}
+
 func (e *env) step(t *testing.T, name string) error {
 	t.Helper()
 	return stages[name].exec(e.run, context.Background())
@@ -145,6 +161,7 @@ func (e *env) step(t *testing.T, name string) error {
 func TestReleaseThenRollbackFromPoint(t *testing.T) {
 	e := newEnv(t)
 	old := e.seedLive(t)
+	oldData, _ := e.blockOf(old, dataDisk)
 
 	for _, s := range []string{StagePoint, StageCanary, StagePromote} {
 		if err := e.step(t, s); err != nil {
@@ -159,6 +176,10 @@ func TestReleaseThenRollbackFromPoint(t *testing.T) {
 	if got := e.mainTarget(t); got != cand || got == old {
 		t.Fatalf("main port routes to %s, want the candidate %s", got, cand)
 	}
+	candData, mount := e.blockOf(cand, dataDisk)
+	if mount != dataMount || e.c.copyOf[e.c.copyOf[candData]] != oldData {
+		t.Fatalf("candidate data disk %s at %q, want a copy of the old machine's %s at %s", candData, mount, oldData, dataMount)
+	}
 	if _, ok := e.c.machines[old]; ok {
 		t.Fatal("promote left the old machine running")
 	}
@@ -172,6 +193,9 @@ func TestReleaseThenRollbackFromPoint(t *testing.T) {
 	restored := e.mainTarget(t)
 	if from := e.c.starts[restored].GetPoint().GetPoint(); from != pointID {
 		t.Fatalf("main port routes to %s, started from point %q, want %q", restored, from, pointID)
+	}
+	if d, mount := e.blockOf(restored, dataDisk); mount != dataMount || e.c.copyOf[e.c.copyOf[d]] != oldData {
+		t.Fatalf("restored data disk %s at %q, want a copy of the old machine's %s", d, mount, oldData)
 	}
 	if _, ok := e.c.machines[cand]; ok {
 		t.Fatal("rollback left the failed machine")
@@ -226,7 +250,7 @@ func TestCanaryOverMemoryFails(t *testing.T) {
 	}
 }
 
-func TestRehearseRunsInIsolatedForkAndCleansUp(t *testing.T) {
+func TestRehearseRunsNewImageOnCopyOfLiveData(t *testing.T) {
 	for name, tc := range map[string]struct {
 		code    int32
 		wantErr string
@@ -237,22 +261,18 @@ func TestRehearseRunsInIsolatedForkAndCleansUp(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			e := newEnv(t)
 			live := e.seedLive(t)
+			liveShape := proto.Clone(e.c.machines[live].GetShape())
+			liveBoot, _ := e.blockOf(live, "boot")
+			liveData, _ := e.blockOf(live, dataDisk)
 			appNet := e.c.machines[live].GetShape().GetDevices()[1].GetNet().GetNetwork()
-			var forkNet *vxmachinepb.NetDevice
+			var box *vxclusterpb.Placed
 			var ran []string
 			e.c.exec = func(m string, cmd []string) (int32, string) {
 				if out, ok := catProc(cmd); ok {
 					return 0, out
 				}
 				ran = cmd
-				if m == live {
-					t.Error("rehearse ran in the live machine")
-				}
-				for _, d := range e.c.machines[m].GetShape().GetDevices() {
-					if n := d.GetNet(); n != nil {
-						forkNet = n
-					}
-				}
+				box = proto.Clone(e.c.machines[m]).(*vxclusterpb.Placed)
 				return tc.code, "migrated 3 tables\n"
 			}
 
@@ -260,24 +280,77 @@ func TestRehearseRunsInIsolatedForkAndCleansUp(t *testing.T) {
 			if tc.wantErr == "" && err != nil || tc.wantErr != "" && (err == nil || !strings.Contains(err.Error(), tc.wantErr)) {
 				t.Fatalf("err = %v, want %q", err, tc.wantErr)
 			}
-			if forkNet == nil || forkNet.GetNetwork() == appNet {
-				t.Fatalf("fork net = %v, want a network other than %s", forkNet, appNet)
+			if strings.Join(ran, " ") != "notes migrate" || box == nil || box.Id == live {
+				t.Fatalf("ran %q in %v, want it in a machine other than live", ran, box)
 			}
-			if eg, ok := forkNet.GetEgress().GetEgress().(*vxmachinepb.Egress_Everything); !ok || eg.Everything {
-				t.Fatalf("fork egress = %v, want none", forkNet.GetEgress())
+
+			// It boots the new version's image, not a copy of live's boot disk.
+			oci := e.c.starts[box.Id].GetOci()
+			if img := e.c.image[oci.GetDisk()]; img != "ghcr.io/example/notes:v2" {
+				t.Fatalf("rehearsal boots %q, want the new image", img)
 			}
-			if strings.Join(ran, " ") != "notes migrate" {
-				t.Fatalf("ran %q in the fork", ran)
+			if oci.GetInside().GetRun().GetCommand()[0] != "sleep" {
+				t.Fatalf("rehearsal machine runs %v, want it idle", oci.GetInside().GetRun())
+			}
+			var net *vxmachinepb.NetDevice
+			var blocks []*vxmachinepb.BlockDevice
+			for _, d := range box.GetShape().GetDevices() {
+				if n := d.GetNet(); n != nil {
+					net = n
+				}
+				if b := d.GetBlock(); b != nil {
+					blocks = append(blocks, b)
+					if e.c.copyOf[e.c.copyOf[b.GetDisk()]] == liveBoot {
+						t.Fatal("the rehearsal has a copy of live's boot disk")
+					}
+				}
+			}
+			// The data disk is a copy of the frozen copy of live's data disk, at the app's path.
+			if len(blocks) != 2 || blocks[1].GetName() != dataDisk || blocks[1].GetMountAt() != dataMount {
+				t.Fatalf("block devices = %v, want boot and %s at %s", blocks, dataDisk, dataMount)
+			}
+			frozen := e.c.copyOf[blocks[1].GetDisk()]
+			if e.c.copyOf[frozen] != liveData || frozen == liveData {
+				t.Fatalf("data disk %s copies %s, want a copy of the point of live's %s", blocks[1].GetDisk(), frozen, liveData)
+			}
+			// It sits alone on a new network that lets nothing out.
+			if net == nil || net.GetNetwork() == appNet {
+				t.Fatalf("rehearsal net = %v, want a network other than %s", net, appNet)
+			}
+			if eg, ok := net.GetEgress().GetEgress().(*vxmachinepb.Egress_Everything); !ok || eg.Everything {
+				t.Fatalf("rehearsal egress = %v, want none", net.GetEgress())
 			}
 			if !e.log.has("migrated 3 tables") {
 				t.Fatal("command output is not in the stage log")
 			}
+
 			assertNothingLabelled(t, e.c, purposeRehearse)
-			if e.mainTarget(t) != live || e.c.machines[live] == nil {
+			if e.mainTarget(t) != live || e.c.machines[live] == nil || !proto.Equal(e.c.machines[live].GetShape(), liveShape) {
 				t.Fatal("rehearse touched the live machine")
+			}
+			if len(e.c.points) != 0 || len(e.c.machines) != 1 {
+				t.Fatalf("left %d points and %d machines", len(e.c.points), len(e.c.machines))
 			}
 		})
 	}
+}
+
+func TestRehearseNeedsLiveDataDisk(t *testing.T) {
+	e := newEnv(t)
+	prev := *e.run
+	prev.spec = &AppSpec{Name: "notes", Image: "ghcr.io/example/notes:v1", Port: 8080}
+	prev.deployment = "dep-0001-000000"
+	m, err := prev.candidate(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := prev.route(context.Background(), portMain, m.GetId()); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.step(t, StageRehearse); err == nil || !strings.Contains(err.Error(), "no \"data\" disk") {
+		t.Fatalf("err = %v, want no data disk", err)
+	}
+	assertNothingLabelled(t, e.c, purposeRehearse)
 }
 
 func assertNothingLabelled(t *testing.T, c *cluster, purpose string) {
@@ -314,8 +387,12 @@ func TestFirstDeployment(t *testing.T) {
 	if _, ok := e.meta.m[metaPoint]; ok {
 		t.Fatal("recorded a point with no live machine")
 	}
-	if got := e.mainTarget(t); got != e.meta.m[metaCandidate] {
+	cand := e.meta.m[metaCandidate]
+	if got := e.mainTarget(t); got != cand {
 		t.Fatalf("main port routes to %q", got)
+	}
+	if d, mount := e.blockOf(cand, dataDisk); mount != dataMount || e.c.size[d] != 1024<<20 {
+		t.Fatalf("first data disk %s at %q, size %d; want an empty 1 GiB disk at %s", d, mount, e.c.size[d], dataMount)
 	}
 	// With no point, a promoted first version stays in place.
 	if err := e.step(t, StageRollback); err == nil {
@@ -344,7 +421,7 @@ func TestStagesConvergeWhenRerun(t *testing.T) {
 	for _, p := range e.c.ports {
 		ports[p.Labels[labelPort]]++
 	}
-	if points != 1 || machines != 1 || ports[portMain] != 1 || ports[portCanary] != 0 {
+	if points != 1 || len(e.c.points) != 1 || machines != 1 || ports[portMain] != 1 || ports[portCanary] != 0 {
 		t.Fatalf("points=%d machines=%d ports=%v", points, machines, ports)
 	}
 }

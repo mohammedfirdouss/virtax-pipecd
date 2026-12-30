@@ -23,15 +23,26 @@ type AppSpec struct {
 	MemoryMiB uint64 `json:"memoryMiB,omitempty"`
 	// Args the machine runs, as `vx machine create ... -- ARGS`.
 	Args []string `json:"args,omitempty"`
+	// Data is the disk the app keeps its state on, apart from the boot disk.
+	// Each release machine gets a copy of the live machine's data disk, so a
+	// new version boots from its own image with live state.
+	Data *DataSpec `json:"data,omitempty"`
 	// Rehearse configures VIRTAX_REHEARSE.
 	Rehearse *RehearseSpec `json:"rehearse,omitempty"`
 	// Canary configures VIRTAX_CANARY.
 	Canary *CanarySpec `json:"canary,omitempty"`
 }
 
-// RehearseSpec is the command run inside a fork of the live machine. The new
-// version's image is mounted in the fork at nextMount, so the command can run
-// the new version's code against the live version's state.
+// DataSpec is where the app's data disk is mounted in every machine.
+type DataSpec struct {
+	// MountAt is the absolute path the app keeps its data under, such as /var/lib/paylane.
+	MountAt string `json:"mountAt"`
+	// SizeMiB of the empty data disk the first deployment makes. Default 1024.
+	SizeMiB uint64 `json:"sizeMiB,omitempty"`
+}
+
+// RehearseSpec is the command run in a machine booted from the new version's
+// image, with a copy of the live machine's data disk, on a sealed network.
 type RehearseSpec struct {
 	Command []string      `json:"command"`
 	Timeout unit.Duration `json:"timeout,omitempty"`
@@ -63,8 +74,16 @@ func (s *AppSpec) Validate() error {
 	if s.Port == 0 || s.Port > 65535 {
 		errs = append(errs, fmt.Errorf("port must be 1-65535, got %d", s.Port))
 	}
-	if s.Rehearse != nil && len(s.Rehearse.Command) == 0 {
-		errs = append(errs, errors.New("rehearse.command is required"))
+	if d := s.Data; d != nil && !strings.HasPrefix(d.MountAt, "/") {
+		errs = append(errs, fmt.Errorf("data.mountAt must be an absolute path, got %q", d.MountAt))
+	}
+	if r := s.Rehearse; r != nil {
+		if len(r.Command) == 0 {
+			errs = append(errs, errors.New("rehearse.command is required"))
+		}
+		if s.Data == nil {
+			errs = append(errs, errors.New("rehearse needs data.mountAt: it runs against a copy of the live data disk"))
+		}
 	}
 	if c := s.Canary; c != nil {
 		if c.HTTPPath == "" && len(c.Command) == 0 && c.MaxMemoryMiB == 0 {
@@ -89,6 +108,13 @@ func (s *AppSpec) memoryBytes() uint64 {
 		return 512 << 20
 	}
 	return s.MemoryMiB << 20
+}
+
+func (d *DataSpec) sizeBytes() uint64 {
+	if d.SizeMiB == 0 {
+		return 1024 << 20
+	}
+	return d.SizeMiB << 20
 }
 
 func (r *RehearseSpec) timeout() time.Duration {

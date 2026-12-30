@@ -45,6 +45,8 @@ const (
 
 	// netName is the net device every machine of the app has, and ports route to.
 	netName = "eth0"
+	// dataDisk is the block device the app's data disk is plugged in as.
+	dataDisk = "data"
 
 	metaPoint     = "virtax-point"
 	metaCandidate = "virtax-candidate"
@@ -240,21 +242,16 @@ func (r *run) candidate(ctx context.Context) (*vxclusterpb.Placed, error) {
 			return nil, err
 		}
 		name := r.spec.Name + "-" + r.short()
-		d, err := r.imageDisk(ctx, name+"-boot", labels)
-		if err != nil {
-			return nil, err
+		devices := []*vxmachinepb.Device{netDevice(net, nil)}
+		if r.spec.Data != nil {
+			data, err := r.releaseData(ctx, name, labels)
+			if err != nil {
+				return nil, err
+			}
+			devices = append(devices, data...)
 		}
-		m, err = r.vx.Machine.Create(ctx, &machinepb.CreateRequest{
-			Start: &vxmachinepb.Start{From: &vxmachinepb.Start_Oci{Oci: &vxmachinepb.FromOci{
-				Disk:   d,
-				Size:   &vxmachinepb.Size{Cpus: r.spec.cpus(), Memory: r.spec.memoryBytes()},
-				Inside: &vxmachinepb.Inside{Run: &vxmachinepb.Run{Args: r.spec.Args}},
-			}}},
-			Described: described(name, labels),
-			Devices:   []*vxmachinepb.Device{netDevice(net, nil)},
-		})
-		if err != nil {
-			return nil, fmt.Errorf("create machine %s: %w", name, err)
+		if m, err = r.createFromImage(ctx, name, labels, &vxmachinepb.Run{Args: r.spec.Args}, devices); err != nil {
+			return nil, err
 		}
 		r.log.Infof("Created %s (%s) from %s", name, m.GetId(), r.spec.Image)
 	}
@@ -262,6 +259,112 @@ func (r *run) candidate(ctx context.Context) (*vxclusterpb.Placed, error) {
 		return nil, fmt.Errorf("record candidate: %w", err)
 	}
 	return m, r.waitPhase(ctx, m.GetId(), vxmachinepb.Phase_PHASE_RUNNING)
+}
+
+// createFromImage makes a machine that boots from a disk of the new
+// version's image and runs inside it, with devices.
+func (r *run) createFromImage(ctx context.Context, name string, labels map[string]string, inside *vxmachinepb.Run, devices []*vxmachinepb.Device) (*vxclusterpb.Placed, error) {
+	d, err := r.imageDisk(ctx, name+"-boot", labels)
+	if err != nil {
+		return nil, err
+	}
+	m, err := r.vx.Machine.Create(ctx, &machinepb.CreateRequest{
+		Start: &vxmachinepb.Start{From: &vxmachinepb.Start_Oci{Oci: &vxmachinepb.FromOci{
+			Disk:   d,
+			Size:   &vxmachinepb.Size{Cpus: r.spec.cpus(), Memory: r.spec.memoryBytes()},
+			Inside: &vxmachinepb.Inside{Run: inside},
+		}}},
+		Described: described(name, labels),
+		Devices:   devices,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("create machine %s: %w", name, err)
+	}
+	return m, nil
+}
+
+// releaseData is the data disk of a new release machine: a copy of the live
+// machine's data disk, or an empty disk when nothing is live yet.
+func (r *run) releaseData(ctx context.Context, name string, labels map[string]string) ([]*vxmachinepb.Device, error) {
+	live, err := r.live(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if live == "" {
+		d, err := r.vx.Disk.Create(ctx, &diskpb.CreateRequest{Size: r.spec.Data.sizeBytes(), Described: described(name+"-"+dataDisk, labels)})
+		if err != nil {
+			return nil, fmt.Errorf("create the data disk: %w", err)
+		}
+		if err := r.waitDisk(ctx, d.GetId()); err != nil {
+			return nil, err
+		}
+		r.log.Infof("Nothing is live yet: made an empty data disk %s for %s", d.GetId(), r.spec.Data.MountAt)
+		return []*vxmachinepb.Device{dataDevice(dataDisk, d.GetId(), r.spec.Data.MountAt)}, nil
+	}
+	pt, err := r.capture(ctx, live, name+"-data", labels)
+	if err != nil {
+		return nil, err
+	}
+	defer func() {
+		cctx, cancel := cleanupCtx(ctx)
+		defer cancel()
+		if _, err := r.vx.Point.Remove(cctx, &pointpb.RemoveRequest{Point: pt.GetId()}); err != nil && !notFound(err) {
+			r.log.Errorf("Removing point %s: %v", pt.GetId(), err)
+		}
+	}()
+	devices, err := r.copyData(ctx, pt, name, labels)
+	if err != nil {
+		return nil, err
+	}
+	r.log.Infof("Copied the data disk of the live machine %s (point %s)", live, pt.GetId())
+	return devices, nil
+}
+
+// copyData copies every disk of the point but the boot disk, and gives them
+// back as block devices mounted where they were. The app's data disk must be
+// among them.
+func (r *run) copyData(ctx context.Context, pt *vxmachinepb.Point, name string, labels map[string]string) ([]*vxmachinepb.Device, error) {
+	frozen := map[string]string{}
+	for _, d := range pt.GetDisks() {
+		frozen[d.GetName()] = d.GetDisk()
+	}
+	var devices []*vxmachinepb.Device
+	for _, dev := range pt.GetShape().GetDevices() {
+		b := dev.GetBlock()
+		if b == nil || b.GetName() == "boot" {
+			continue
+		}
+		src, ok := frozen[b.GetName()]
+		if !ok {
+			return nil, fmt.Errorf("point %s has no disk for device %s", pt.GetId(), b.GetName())
+		}
+		c, err := r.vx.Disk.Copy(ctx, &diskpb.CopyRequest{Disk: src, Described: described(name+"-"+b.GetName(), labels)})
+		if err != nil {
+			return nil, fmt.Errorf("copy disk %s of point %s: %w", b.GetName(), pt.GetId(), err)
+		}
+		if err := r.waitDisk(ctx, c.GetId()); err != nil {
+			return nil, err
+		}
+		mount := b.GetMountAt()
+		if b.GetName() == dataDisk {
+			mount = r.spec.Data.MountAt
+		}
+		devices = append(devices, dataDevice(b.GetName(), c.GetId(), mount))
+	}
+	for _, d := range devices {
+		if d.GetBlock().GetName() == dataDisk {
+			return devices, nil
+		}
+	}
+	return nil, fmt.Errorf("the live machine %s has no %q disk to copy (made before data disks?)", pt.GetOf(), dataDisk)
+}
+
+func dataDevice(name, disk, mountAt string) *vxmachinepb.Device {
+	b := &vxmachinepb.BlockDevice{Name: name, Disk: disk}
+	if mountAt != "" {
+		b.MountAt = &mountAt
+	}
+	return &vxmachinepb.Device{Kind: &vxmachinepb.Device_Block{Block: b}}
 }
 
 // imageDisk makes a disk from the new version's image and waits until it is ready.

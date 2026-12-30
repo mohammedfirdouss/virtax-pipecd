@@ -14,6 +14,9 @@ func TestAppSpecParses(t *testing.T) {
 	if s.Name != "notes" || s.Image != "ghcr.io/example/notes:v2" || s.Port != 8080 {
 		t.Fatalf("spec = %+v", s)
 	}
+	if s.Data.MountAt != "/var/lib/notes" || s.Data.sizeBytes() != 2048<<20 {
+		t.Fatalf("data = %+v", s.Data)
+	}
 	if s.cpus() != 2 || s.memoryBytes() != 1024<<20 {
 		t.Fatalf("size = %d cpus, %d bytes", s.cpus(), s.memoryBytes())
 	}
@@ -27,11 +30,11 @@ func TestAppSpecParses(t *testing.T) {
 }
 
 func TestAppSpecDefaults(t *testing.T) {
-	s := AppSpec{Name: "a", Image: "x", Port: 80, Canary: &CanarySpec{HTTPPath: "/"}, Rehearse: &RehearseSpec{Command: []string{"true"}}}
+	s := AppSpec{Name: "a", Image: "x", Port: 80, Canary: &CanarySpec{HTTPPath: "/"}, Rehearse: &RehearseSpec{Command: []string{"true"}}, Data: &DataSpec{MountAt: "/data"}}
 	if err := s.Validate(); err != nil {
 		t.Fatal(err)
 	}
-	if s.cpus() != 1 || s.memoryBytes() != 512<<20 || s.Canary.duration() != time.Minute || s.Canary.interval() != 5*time.Second || s.Rehearse.timeout() != 5*time.Minute {
+	if s.cpus() != 1 || s.memoryBytes() != 512<<20 || s.Canary.duration() != time.Minute || s.Canary.interval() != 5*time.Second || s.Rehearse.timeout() != 5*time.Minute || s.Data.sizeBytes() != 1024<<20 {
 		t.Fatal("defaults not applied")
 	}
 }
@@ -41,12 +44,14 @@ func TestAppSpecValidate(t *testing.T) {
 		spec AppSpec
 		want string
 	}{
-		"empty":          {AppSpec{}, "name is required"},
-		"no image":       {AppSpec{Name: "a", Port: 1}, "image is required"},
-		"bad port":       {AppSpec{Name: "a", Image: "x", Port: 70000}, "port must be"},
-		"empty rehearse": {AppSpec{Name: "a", Image: "x", Port: 1, Rehearse: &RehearseSpec{}}, "rehearse.command"},
-		"empty canary":   {AppSpec{Name: "a", Image: "x", Port: 1, Canary: &CanarySpec{}}, "canary needs"},
-		"relative path":  {AppSpec{Name: "a", Image: "x", Port: 1, Canary: &CanarySpec{HTTPPath: "health"}}, "must start with /"},
+		"empty":             {AppSpec{}, "name is required"},
+		"no image":          {AppSpec{Name: "a", Port: 1}, "image is required"},
+		"bad port":          {AppSpec{Name: "a", Image: "x", Port: 70000}, "port must be"},
+		"empty rehearse":    {AppSpec{Name: "a", Image: "x", Port: 1, Rehearse: &RehearseSpec{}}, "rehearse.command"},
+		"rehearse, no data": {AppSpec{Name: "a", Image: "x", Port: 1, Rehearse: &RehearseSpec{Command: []string{"true"}}}, "rehearse needs data.mountAt"},
+		"relative mount":    {AppSpec{Name: "a", Image: "x", Port: 1, Data: &DataSpec{MountAt: "data"}}, "data.mountAt must be an absolute path"},
+		"empty canary":      {AppSpec{Name: "a", Image: "x", Port: 1, Canary: &CanarySpec{}}, "canary needs"},
+		"relative path":     {AppSpec{Name: "a", Image: "x", Port: 1, Canary: &CanarySpec{HTTPPath: "health"}}, "must start with /"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			err := tc.spec.Validate()

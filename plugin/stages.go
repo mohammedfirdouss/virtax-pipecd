@@ -17,19 +17,24 @@ import (
 	vxmachinepb "github.com/mohammedfirdouss/virtax-pipecd/virtax/gen/machine"
 )
 
-// rehearse forks the live machine onto a network of its own with no egress,
-// runs the rehearse command in the fork, and removes the fork.
+// rehearse boots the new version's image in a machine of its own, with a
+// copy of the live machine's data disk, on a fresh network that lets nothing
+// out, and runs the rehearse command there. The live machine is only
+// captured, never changed. Everything the stage made is removed after.
 func (r *run) rehearse(ctx context.Context) error {
 	spec := r.spec.Rehearse
 	if spec == nil {
 		return errors.New("rehearse is not configured in the app spec")
+	}
+	if r.spec.Data == nil {
+		return errors.New("rehearse needs data.mountAt in the app spec")
 	}
 	live, err := r.live(ctx)
 	if err != nil {
 		return err
 	}
 	if live == "" {
-		r.log.Info("No live machine yet, so there is no state to rehearse against. Skipping.")
+		r.log.Info("No live machine yet, so there is no data to rehearse against. Skipping.")
 		return nil
 	}
 	name := r.spec.Name + "-rehearse-" + r.short()
@@ -43,10 +48,10 @@ func (r *run) rehearse(ctx context.Context) error {
 		cctx, cancel := cleanupCtx(ctx)
 		defer cancel()
 		if err := r.removeLabelled(cctx, labels); err != nil {
-			r.log.Errorf("Removing the fork: %v", err)
+			r.log.Errorf("Removing the rehearsal: %v", err)
 			return
 		}
-		r.log.Info("Removed the fork, its disks, its point and its network")
+		r.log.Info("Removed the rehearsal machine, its disks, the point and the network")
 	}()
 
 	pt, err := r.capture(ctx, live, name, labels)
@@ -54,24 +59,34 @@ func (r *run) rehearse(ctx context.Context) error {
 		return err
 	}
 	r.log.Infof("Captured point %s of the live machine %s", pt.GetId(), live)
+	data, err := r.copyData(ctx, pt, name, labels)
+	if err != nil {
+		return err
+	}
+	r.log.Infof("Copied the live data disk to %s", data[0].GetBlock().GetDisk())
 	network, err := r.ensureNetwork(ctx, name, labels)
 	if err != nil {
 		return err
 	}
-	fork, err := r.fork(ctx, pt, network, noEgress(), name, labels)
+	// The machine idles rather than serving, so only the command touches the data.
+	idle := &vxmachinepb.Run{Command: []string{"sleep", "1000000000"}}
+	m, err := r.createFromImage(ctx, name, labels, idle, append([]*vxmachinepb.Device{netDevice(network, noEgress())}, data...))
 	if err != nil {
 		return err
 	}
-	r.log.Infof("Forked it as %s on the isolated network %s (egress: none)", fork.GetId(), network)
-	if err := r.plugNext(ctx, fork.GetId(), name, labels); err != nil {
+	if err := r.waitPhase(ctx, m.GetId(), vxmachinepb.Phase_PHASE_RUNNING); err != nil {
 		return err
 	}
-	r.log.Infof("Mounted the new version %s at %s in the fork", r.spec.Image, nextMount)
+	r.log.Infof("Booted %s from the new version %s on the sealed network %s (egress: none), live data at %s",
+		m.GetId(), r.spec.Image, network, r.spec.Data.MountAt)
+	if err := r.waitMounted(ctx, m.GetId(), r.spec.Data.MountAt); err != nil {
+		return err
+	}
 
 	ectx, cancel := context.WithTimeout(ctx, spec.timeout())
 	defer cancel()
-	r.log.Infof("Running %q in the fork", strings.Join(spec.Command, " "))
-	res, err := r.exec(ectx, fork.GetId(), spec.Command)
+	r.log.Infof("Running %q in the new version", strings.Join(spec.Command, " "))
+	res, err := r.exec(ectx, m.GetId(), spec.Command)
 	if res.output != "" {
 		_, _ = r.log.Write([]byte(res.output))
 	}
@@ -81,26 +96,12 @@ func (r *run) rehearse(ctx context.Context) error {
 	if !res.ok() {
 		return fmt.Errorf("rehearsal failed: %s", res)
 	}
-	r.log.Successf("Rehearsal passed against a copy of live state (%s)", res)
+	r.log.Successf("Rehearsal of %s passed against a copy of live data (%s)", r.spec.Image, res)
 	return nil
 }
 
-// nextMount is where the rehearse stage mounts the new version's image in the fork.
-const nextMount = "/next"
-
-// plugNext gives the fork a disk made from the new version's image, mounted
-// at nextMount, and waits until the guest has mounted it.
-func (r *run) plugNext(ctx context.Context, machine, name string, labels map[string]string) error {
-	d, err := r.imageDisk(ctx, name+"-next", labels)
-	if err != nil {
-		return err
-	}
-	mount := nextMount
-	if _, err := r.vx.Machine.Plug(ctx, &machinepb.PlugRequest{Machine: machine, Device: &vxmachinepb.Device{
-		Kind: &vxmachinepb.Device_Block{Block: &vxmachinepb.BlockDevice{Name: "next", Disk: d, MountAt: &mount}},
-	}}); err != nil {
-		return fmt.Errorf("plug the new version into %s: %w", machine, err)
-	}
+// waitMounted waits until the guest has mounted a disk at path.
+func (r *run) waitMounted(ctx context.Context, machine, path string) error {
 	ctx, cancel := context.WithTimeout(ctx, readyTimeout)
 	defer cancel()
 	for {
@@ -108,12 +109,12 @@ func (r *run) plugNext(ctx context.Context, machine, name string, labels map[str
 		if err != nil {
 			return err
 		}
-		if strings.Contains(mounts, " "+nextMount+" ") {
+		if strings.Contains(mounts, " "+path+" ") {
 			return nil
 		}
 		select {
 		case <-ctx.Done():
-			return fmt.Errorf("%s was not mounted in %s: %w", nextMount, machine, ctx.Err())
+			return fmt.Errorf("%s was not mounted in %s: %w", path, machine, ctx.Err())
 		case <-time.After(pollInterval):
 		}
 	}
