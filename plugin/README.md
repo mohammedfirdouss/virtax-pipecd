@@ -93,4 +93,4 @@ go test ./plugin/
 
 The tests run every stage against an in-memory virtax served over gRPC, through the generated clients.
 
-`plugin/real_test.go` runs the demo's five releases against a real cluster (build tag `integration`; see the file for the variables). `docs/evidence/integration-run.log` is one run.
+`plugin/real_test.go` runs the demo's v1, v2, v2.1 and v2.2 releases against a real cluster (build tag `integration`; see the file for the variables). `docs/evidence/integration-run.log` is one run.

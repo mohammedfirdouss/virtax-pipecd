@@ -60,8 +60,8 @@ All five stages ran through PipeCD on a real virtax 0.1.27 cluster on 30 Dec 202
 | Measurement | Value |
 | --- | --- |
 | Rollback: restore from point and re-route the main port | **272 ms** (205 ms to start the machine, 2 ms to re-route) |
-| Rehearsal: capture, copy, boot, migrate, clean up | **2.2–3.7 s** |
-| Promote: re-route the main port, remove the old machine | 231 ms |
+| Rehearsal: capture, copy, boot, migrate, clean up | **2.2–3.8 s** (integration test); 14 s in the PipeCD run, before a fix that cut 10 s off stopping the machine |
+| Promote: re-route the main port, remove the old machine | 231 ms (integration test) |
 
 [`docs/evidence.md`](docs/evidence.md) has the method behind each number, every stage log, and 22 screenshots of the PipeCD UI and `vx` output.
 
@@ -69,7 +69,7 @@ All five stages ran through PipeCD on a real virtax 0.1.27 cluster on 30 Dec 202
 
 ### Requirements
 
-- Go 1.27 or later
+- Go 1.27.4 or later
 - A virtax cluster and an API key (`vx key create`). See the [virtax quickstart](https://docs.virtax.dev/quickstart).
 - A PipeCD v1 control plane and piped (tested with v0.57.0)
 
@@ -82,7 +82,7 @@ go build -o virtax-plugin ./plugin
 
 The unit tests run every stage against an in-memory virtax served over gRPC.
 
-The integration test runs the five PayLane releases against a real cluster:
+The integration test runs PayLane v1, v2, v2.1 and v2.2 against a real cluster:
 
 ```sh
 VIRTAX_ADDRESS=10.0.0.10:7400 VIRTAX_API_KEY=... \
@@ -94,7 +94,20 @@ It needs the PayLane images in a registry the cluster can pull from (`demo/payla
 
 ### Reproduce the demo on one machine
 
-On a Linux host running virtax, from a checkout of this repo:
+These are the steps used for the end-to-end run. They expect a single Linux host with virtax, Docker and `vx` installed, and the virtax API key in `~/virtax-cluster/.virtax-state/api-key`.
+
+Before you start, build these from the PipeCD v0.57.0 source, with `GOTOOLCHAIN=go1.26.2` (v0.57.0 does not build with Go 1.27):
+
+| Binary | Put it at |
+| --- | --- |
+| `pipedv1` | `~/piped/pipedv1` |
+| `waitapproval` plugin | `~/piped/waitapproval` |
+| [`scripts/pipecd/cpinit.go`](scripts/pipecd/cpinit.go) | `~/pipecd-cp/bin/cpinit` |
+| this plugin (`go build ./plugin`) | `~/piped/virtax-plugin` |
+
+Copy [`scripts/pipecd/envoy-config.yaml`](scripts/pipecd/envoy-config.yaml) to `~/pipecd-cp/envoy/envoy-config.yaml`.
+
+Then, from a checkout of this repo:
 
 1. Set up the cluster:
 
@@ -102,12 +115,12 @@ On a Linux host running virtax, from a checkout of this repo:
    ADDR=<host address> scripts/cluster-setup.sh
    ```
 
-   This starts a private image registry, saves its credential in virtax, and pushes the four PayLane images. It prints the registry credential ID.
+   This starts a private image registry, saves its credential in virtax, and pushes the five PayLane images. It prints the registry credential ID.
 
 2. Start PipeCD:
 
    ```sh
-   REGISTRY_CREDENTIAL=<id from step 1> scripts/pipecd/pipecd-up.sh
+   ADDR=<host address> REGISTRY_CREDENTIAL=<id from step 1> scripts/pipecd/pipecd-up.sh
    ```
 
    This starts the PipeCD control plane (Docker Compose), a local git repo for the app config, and piped with this plugin.

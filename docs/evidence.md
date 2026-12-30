@@ -124,4 +124,4 @@ The PipeCD run above used the plugin before `ff079eb`, so its rehearsal logs sho
 
 - From the cluster host itself, a public port (`10.33.143.191:31828`) did not answer `curl`; the app was checked from inside its machine (`vx machine exec … wget -qO- 127.0.0.1:8080`), and `TestReal` checks it through the public port from a client machine.
 - `boxd`'s HTTPS proxy for the machine had sign-in off, which exposed the image registry (port 5000) behind only its own password. Sign-in was turned on (`boxd machine proxy set-auth --auth on`).
-- The film clips (`virtax-film/public/footage/`) are the PipeCD UI recorded headlessly from these same deployments, `vx machine list` replayed at 1.25× from the recording above, and `go test ./...` run under VHS.
+- The clips in the demo video are the PipeCD UI recorded headlessly from these same deployments, `vx machine list` replayed at 1.25× from the recording above, and `go test ./...` run under VHS.
