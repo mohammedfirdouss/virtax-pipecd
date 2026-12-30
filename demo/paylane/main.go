@@ -1,6 +1,6 @@
 // PayLane is the demo app the virtax plugin releases. It keeps a payment
-// ledger on the machine's own disk, so a fork of the live machine carries the
-// live ledger.
+// ledger under /var/lib/paylane, on the machine's data disk, so every new
+// release (and every rehearsal) starts on a copy of the live ledger.
 //
 // The behaviour of each release is fixed at build time (see the Dockerfile):
 //
@@ -162,6 +162,10 @@ func toCents(amount string) (int64, error) {
 func serve(dir, addr string) {
 	if err := seed(dir); err != nil {
 		log.Fatal(err)
+	}
+	// A release starts on a copy of the live ledger, so it migrates it first.
+	if err := migrate(dir); err != nil {
+		log.Fatalf("paylane %s: migration failed: %v", version, err)
 	}
 	if mib, _ := strconv.Atoi(leakMiB); mib > 0 {
 		go leak(mib)
