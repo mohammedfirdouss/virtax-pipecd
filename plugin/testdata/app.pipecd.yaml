@@ -16,14 +16,24 @@ spec:
       cpus: 2
       memoryMiB: 1024
       args: ["notes", "serve"]
+      keepPoints: 5
       data:
         mountAt: /var/lib/notes
         sizeMiB: 2048
       rehearse:
         command: ["notes", "migrate", "--check"]
         timeout: 2m
+        smoke:
+          - path: /healthz
+          - method: POST
+            path: /notes?text=hi
+            status: 201
+            contains: created
       canary:
         httpPath: /healthz
         duration: 30s
         interval: 3s
         maxMemoryMiB: 400
+        errorRate:
+          max: 0.05
+          probePath: /

@@ -3,6 +3,8 @@ package main
 import (
 	"errors"
 	"fmt"
+	"math"
+	"regexp"
 	"strings"
 	"time"
 
@@ -31,6 +33,9 @@ type AppSpec struct {
 	Rehearse *RehearseSpec `json:"rehearse,omitempty"`
 	// Canary configures VIRTAX_CANARY.
 	Canary *CanarySpec `json:"canary,omitempty"`
+	// KeepPoints is how many rollback points VIRTAX_PROMOTE and VIRTAX_RESTORE
+	// keep, newest first, this deployment's included. Default 3.
+	KeepPoints uint32 `json:"keepPoints,omitempty"`
 }
 
 // DataSpec is where the app's data disk is mounted in every machine.
@@ -46,6 +51,22 @@ type DataSpec struct {
 type RehearseSpec struct {
 	Command []string      `json:"command"`
 	Timeout unit.Duration `json:"timeout,omitempty"`
+	// Smoke, when set, starts the new version serving on the migrated copy,
+	// still on the sealed network, and sends it these requests.
+	Smoke []SmokeCheck `json:"smoke,omitempty"`
+}
+
+// SmokeCheck is one HTTP request sent to the rehearsed app on its port over
+// Inside/Tunnel, and what the answer must be.
+type SmokeCheck struct {
+	// Method of the request. Default GET.
+	Method string `json:"method,omitempty"`
+	// Path of the request, starting with /, with any query.
+	Path string `json:"path"`
+	// Status the answer must have. Default 200.
+	Status int `json:"status,omitempty"`
+	// Contains, when set, must appear in the answer's body.
+	Contains string `json:"contains,omitempty"`
 }
 
 // CanarySpec is what VIRTAX_CANARY checks on the new machine.
@@ -60,6 +81,29 @@ type CanarySpec struct {
 	Interval unit.Duration `json:"interval,omitempty"`
 	// MaxMemoryMiB fails the canary when the guest uses more (from /proc/meminfo). 0 means no limit.
 	MaxMemoryMiB uint64 `json:"maxMemoryMiB,omitempty"`
+	// ErrorRate fails the canary when too many of its requests fail.
+	ErrorRate *ErrorRateSpec `json:"errorRate,omitempty"`
+}
+
+// ErrorRateSpec reads two counters the app exposes in the Prometheus text
+// format, requests and failed requests, and fails the canary when failed
+// requests since the canary started are more than Max of all requests.
+type ErrorRateSpec struct {
+	// MetricsPath is fetched on the app port over Inside/Tunnel. Default /metrics.
+	MetricsPath string `json:"metricsPath,omitempty"`
+	// RequestsMetric counts every request. Its series are summed. Default http_requests_total.
+	RequestsMetric string `json:"requestsMetric,omitempty"`
+	// ErrorsMetric counts failed requests. Its series are summed. Default http_errors_total.
+	ErrorsMetric string `json:"errorsMetric,omitempty"`
+	// Max share of failed requests, from 0 (none may fail) to below 1. Required.
+	Max *float64 `json:"max"`
+	// MinRequests the canary must get before its error rate counts. Default 20.
+	MinRequests uint64 `json:"minRequests,omitempty"`
+	// ProbePath is fetched ProbeRequests times on every check, so the canary
+	// gets requests: its port gets no share of the main port's traffic.
+	ProbePath string `json:"probePath,omitempty"`
+	// ProbeRequests sent on every check when ProbePath is set. Default 10.
+	ProbeRequests uint32 `json:"probeRequests,omitempty"`
 }
 
 // Validate is called by the SDK when it parses the app config.
@@ -87,10 +131,23 @@ func (s *AppSpec) Validate() error {
 		if s.Data == nil {
 			errs = append(errs, errors.New("rehearse needs data.mountAt: it runs against a copy of the live data disk"))
 		}
+		for i, c := range r.Smoke {
+			if !strings.HasPrefix(c.Path, "/") {
+				errs = append(errs, fmt.Errorf("rehearse.smoke[%d].path must start with /, got %q", i, c.Path))
+			} else if strings.ContainsFunc(c.Path, func(r rune) bool { return r <= ' ' || r == 0x7f }) {
+				errs = append(errs, fmt.Errorf("rehearse.smoke[%d].path must not contain spaces or control characters, got %q", i, c.Path))
+			}
+			if c.Method != "" && !smokeMethods[c.Method] {
+				errs = append(errs, fmt.Errorf("rehearse.smoke[%d].method must be one of GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS, got %q", i, c.Method))
+			}
+			if c.Status != 0 && (c.Status < 100 || c.Status > 599) {
+				errs = append(errs, fmt.Errorf("rehearse.smoke[%d].status must be 100-599, got %d", i, c.Status))
+			}
+		}
 	}
 	if c := s.Canary; c != nil {
-		if c.HTTPPath == "" && len(c.Command) == 0 && c.MaxMemoryMiB == 0 {
-			errs = append(errs, errors.New("canary needs httpPath, command or maxMemoryMiB"))
+		if c.HTTPPath == "" && len(c.Command) == 0 && c.MaxMemoryMiB == 0 && c.ErrorRate == nil {
+			errs = append(errs, errors.New("canary needs httpPath, command, maxMemoryMiB or errorRate"))
 		}
 		if c.Duration.Duration() < 0 || c.Interval.Duration() < 0 {
 			errs = append(errs, errors.New("canary.duration and canary.interval must not be negative"))
@@ -98,8 +155,75 @@ func (s *AppSpec) Validate() error {
 		if c.HTTPPath != "" && !strings.HasPrefix(c.HTTPPath, "/") {
 			errs = append(errs, fmt.Errorf("canary.httpPath must start with /, got %q", c.HTTPPath))
 		}
+		if e := c.ErrorRate; e != nil {
+			errs = append(errs, e.validate()...)
+		}
 	}
 	return errors.Join(errs...)
+}
+
+var metricName = regexp.MustCompile(`^[a-zA-Z_:][a-zA-Z0-9_:]*$`)
+
+func (e *ErrorRateSpec) validate() []error {
+	var errs []error
+	if e.Max == nil || math.IsNaN(*e.Max) || *e.Max < 0 || *e.Max >= 1 {
+		errs = append(errs, errors.New("canary.errorRate.max is required, from 0 to below 1 (0.05 is 5%)"))
+	}
+	for field, path := range map[string]string{"metricsPath": e.MetricsPath, "probePath": e.ProbePath} {
+		if path != "" && !strings.HasPrefix(path, "/") {
+			errs = append(errs, fmt.Errorf("canary.errorRate.%s must start with /, got %q", field, path))
+		}
+	}
+	for field, name := range map[string]string{"requestsMetric": e.RequestsMetric, "errorsMetric": e.ErrorsMetric} {
+		if name != "" && !metricName.MatchString(name) {
+			errs = append(errs, fmt.Errorf("canary.errorRate.%s %q is not a metric name", field, name))
+		}
+	}
+	if e.requestsMetric() == e.errorsMetric() {
+		errs = append(errs, errors.New("canary.errorRate.requestsMetric and errorsMetric must differ"))
+	}
+	if e.ProbeRequests > 1000 {
+		errs = append(errs, fmt.Errorf("canary.errorRate.probeRequests must be at most 1000, got %d", e.ProbeRequests))
+	}
+	return errs
+}
+
+func (e *ErrorRateSpec) metricsPath() string {
+	if e.MetricsPath == "" {
+		return "/metrics"
+	}
+	return e.MetricsPath
+}
+
+func (e *ErrorRateSpec) requestsMetric() string {
+	if e.RequestsMetric == "" {
+		return "http_requests_total"
+	}
+	return e.RequestsMetric
+}
+
+func (e *ErrorRateSpec) errorsMetric() string {
+	if e.ErrorsMetric == "" {
+		return "http_errors_total"
+	}
+	return e.ErrorsMetric
+}
+
+func (e *ErrorRateSpec) minRequests() uint64 {
+	if e.MinRequests == 0 {
+		return 20
+	}
+	return e.MinRequests
+}
+
+func (e *ErrorRateSpec) probeRequests() int {
+	if e.ProbePath == "" {
+		return 0
+	}
+	if e.ProbeRequests == 0 {
+		return 10
+	}
+	return int(e.ProbeRequests)
 }
 
 func (s *AppSpec) cpus() uint32 {
@@ -116,6 +240,13 @@ func (s *AppSpec) memoryBytes() uint64 {
 	return s.MemoryMiB << 20
 }
 
+func (s *AppSpec) keepPoints() int {
+	if s.KeepPoints == 0 {
+		return 3
+	}
+	return int(s.KeepPoints)
+}
+
 func (d *DataSpec) sizeBytes() uint64 {
 	if d.SizeMiB == 0 {
 		return 1024 << 20
@@ -128,6 +259,22 @@ func (r *RehearseSpec) timeout() time.Duration {
 		return 5 * time.Minute
 	}
 	return r.Timeout.Duration()
+}
+
+var smokeMethods = map[string]bool{"GET": true, "HEAD": true, "POST": true, "PUT": true, "PATCH": true, "DELETE": true, "OPTIONS": true}
+
+func (c SmokeCheck) method() string {
+	if c.Method == "" {
+		return "GET"
+	}
+	return c.Method
+}
+
+func (c SmokeCheck) status() int {
+	if c.Status == 0 {
+		return 200
+	}
+	return c.Status
 }
 
 func (c *CanarySpec) duration() time.Duration {

@@ -1,12 +1,15 @@
 package main
 
 import (
+	"bufio"
+	"bytes"
 	"context"
 	"fmt"
 	"net"
 	"net/http"
 	"sync"
 	"testing"
+	"time"
 
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
@@ -14,6 +17,7 @@ import (
 	"google.golang.org/grpc/status"
 	"google.golang.org/grpc/test/bufconn"
 	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/mohammedfirdouss/virtax-pipecd/virtax"
 	vxclusterpb "github.com/mohammedfirdouss/virtax-pipecd/virtax/gen/cluster"
@@ -50,6 +54,9 @@ type cluster struct {
 	exec func(machine string, command []string) (int32, string)
 	// health is the HTTP status the app answers over Inside/Tunnel.
 	health int
+	// serve, when set, answers Inside/Tunnel instead of health. An error
+	// stands for nothing listening on the port.
+	serve func(machine, method, path string) (int, string, error)
 }
 
 func newCluster(t *testing.T) (*cluster, *virtax.Client) {
@@ -222,6 +229,8 @@ func (c machineSrv) Capture(_ context.Context, r *machinepb.CaptureRequest) (*vx
 	pt := &vxmachinepb.Point{
 		Id: c.id("pnt"), Of: m.Id, Name: r.GetDescribed().GetName(), Labels: r.GetDescribed().GetLabels().GetLabels(),
 		Shape: proto.Clone(m.Shape).(*vxmachinepb.Shape), Ready: true,
+		// Each point is made a second after the one before, so order by time is exact.
+		Made: timestamppb.New(time.Unix(1_800_000_000+int64(c.n), 0)),
 	}
 	for _, d := range m.GetShape().GetDevices() {
 		if b := d.GetBlock(); b != nil {
@@ -487,22 +496,34 @@ func (c insideSrv) Exec(s grpc.BidiStreamingServer[insidepb.ExecRequest, insidep
 	return s.Send(&insidepb.Written{Written: &insidepb.Written_Exited{Exited: &insidepb.Exited{Exited: &insidepb.Exited_Code{Code: code}}}})
 }
 
-// Tunnel answers one HTTP request with the cluster's health status.
+// Tunnel answers one HTTP request with serve, or else the cluster's health status.
 func (c insideSrv) Tunnel(s grpc.BidiStreamingServer[insidepb.TunnelRequest, insidepb.Chunk]) error {
 	first, err := s.Recv()
 	if err != nil {
 		return err
 	}
+	machine := first.GetStart().GetMachine()
 	c.mu.Lock()
-	_, ok := c.machines[first.GetStart().GetMachine()]
-	code := c.health
+	_, ok := c.machines[machine]
+	code, serve := c.health, c.serve
 	c.mu.Unlock()
 	if !ok {
-		return missing("machine", first.GetStart().GetMachine())
+		return missing("machine", machine)
 	}
-	if _, err := s.Recv(); err != nil {
+	chunk, err := s.Recv()
+	if err != nil {
 		return err
 	}
-	resp := fmt.Sprintf("HTTP/1.0 %d %s\r\nContent-Length: 0\r\n\r\n", code, http.StatusText(code))
+	body := ""
+	if serve != nil {
+		req, err := http.ReadRequest(bufio.NewReader(bytes.NewReader(chunk.GetChunk().GetBytes())))
+		if err != nil {
+			return status.Errorf(codes.InvalidArgument, "bad request: %v", err)
+		}
+		if code, body, err = serve(machine, req.Method, req.URL.RequestURI()); err != nil {
+			return status.Error(codes.Unavailable, err.Error())
+		}
+	}
+	resp := fmt.Sprintf("HTTP/1.0 %d %s\r\nContent-Length: %d\r\n\r\n%s", code, http.StatusText(code), len(body), body)
 	return s.Send(&insidepb.Chunk{Bytes: []byte(resp)})
 }

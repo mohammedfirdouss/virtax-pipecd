@@ -281,6 +281,10 @@ func TestRehearseRunsNewImageOnCopyOfLiveData(t *testing.T) {
 				box = proto.Clone(e.c.machines[m]).(*vxclusterpb.Placed)
 				return tc.code, "migrated 3 tables\n"
 			}
+			e.c.serve = func(string, string, string) (int, string, error) {
+				t.Error("an HTTP request was sent with no rehearse.smoke")
+				return 200, "", nil
+			}
 
 			err := e.step(t, StageRehearse)
 			if tc.wantErr == "" && err != nil || tc.wantErr != "" && (err == nil || !strings.Contains(err.Error(), tc.wantErr)) {
@@ -340,6 +344,147 @@ func TestRehearseRunsNewImageOnCopyOfLiveData(t *testing.T) {
 			}
 			if len(e.c.points) != 0 || len(e.c.machines) != 1 {
 				t.Fatalf("left %d points and %d machines", len(e.c.points), len(e.c.machines))
+			}
+		})
+	}
+}
+
+func TestDressRehearsalServesMigratedCopy(t *testing.T) {
+	for name, tc := range map[string]struct {
+		receipts int
+		cancel   bool
+		wantErr  string
+	}{
+		"passes":         {receipts: 200},
+		"receipts break": {receipts: 500, wantErr: "dress rehearsal failed: GET /receipts answered 500 Internal Server Error, want 200"},
+		"cancelled":      {receipts: 200, cancel: true, wantErr: "context canceled"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			e := newEnv(t)
+			live := e.seedLive(t)
+			liveShape := proto.Clone(e.c.machines[live].GetShape())
+			appNet := e.c.machines[live].GetShape().GetDevices()[1].GetNet().GetNetwork()
+			e.run.spec.Args = []string{"notes", "serve"}
+			e.run.spec.Rehearse.Smoke = []SmokeCheck{
+				{Path: "/healthz"},
+				{Path: "/receipts", Contains: "3 receipts"},
+				{Method: "POST", Path: "/notes?text=hi", Status: 201},
+			}
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+
+			var idle, migrated string
+			syncedAfterMigrate := false
+			e.c.exec = func(m string, cmd []string) (int32, string) {
+				if out, ok := catProc(cmd); ok {
+					return 0, out
+				}
+				switch strings.Join(cmd, " ") {
+				case "sync":
+					syncedAfterMigrate = syncedAfterMigrate || m == idle && idle != ""
+				case "notes migrate":
+					idle = m
+					migrated, _ = e.blockOf(m, dataDisk)
+				}
+				return 0, ""
+			}
+			var served *vxclusterpb.Placed
+			var sent []string
+			refused := 0
+			e.c.serve = func(m, method, path string) (int, string, error) {
+				e.c.mu.Lock()
+				defer e.c.mu.Unlock()
+				// Only a machine started with the app's args listens on its port.
+				if strings.Join(e.c.starts[m].GetOci().GetInside().GetRun().GetArgs(), " ") != "notes serve" {
+					return 0, "", fmt.Errorf("connection refused on %s", m)
+				}
+				// The app takes a moment to start listening.
+				if refused < 2 {
+					refused++
+					return 0, "", fmt.Errorf("connection refused on %s", m)
+				}
+				if tc.cancel {
+					cancel()
+					return 0, "", fmt.Errorf("connection refused on %s", m)
+				}
+				served = proto.Clone(e.c.machines[m]).(*vxclusterpb.Placed)
+				sent = append(sent, method+" "+path)
+				switch path {
+				case "/receipts":
+					if tc.receipts != 200 {
+						return tc.receipts, "receipt column overflow on row p5", nil
+					}
+					return 200, "3 receipts", nil
+				case "/notes?text=hi":
+					return 201, "created", nil
+				}
+				return 200, "ok", nil
+			}
+
+			err := stages[StageRehearse].exec(e.run, ctx)
+			if tc.wantErr == "" && err != nil || tc.wantErr != "" && (err == nil || !strings.Contains(err.Error(), tc.wantErr)) {
+				t.Fatalf("err = %v, want %q", err, tc.wantErr)
+			}
+			if !syncedAfterMigrate {
+				t.Fatal("the migrated data was not flushed before the idle machine was stopped")
+			}
+
+			if !tc.cancel {
+				// The requests reach a second machine, not live or the idle one,
+				// that runs the app's args on the migrated data disk and the
+				// sealed network.
+				if served == nil || served.Id == live || served.Id == idle {
+					t.Fatalf("requests reached %v, want a machine other than live %s and idle %s", served, live, idle)
+				}
+				var net *vxmachinepb.NetDevice
+				var data string
+				for _, d := range served.GetShape().GetDevices() {
+					if n := d.GetNet(); n != nil {
+						net = n
+					}
+					if b := d.GetBlock(); b != nil && b.GetName() == dataDisk {
+						data = b.GetDisk()
+						if b.GetMountAt() != dataMount {
+							t.Fatalf("data disk mounted at %q", b.GetMountAt())
+						}
+					}
+				}
+				if data == "" || data != migrated {
+					t.Fatalf("serving machine has data disk %q, want the migrated copy %q", data, migrated)
+				}
+				if img := e.c.image[e.c.starts[served.Id].GetOci().GetDisk()]; img != "ghcr.io/example/notes:v2" {
+					t.Fatalf("serving machine boots %q, want the new image", img)
+				}
+				if net == nil || net.GetNetwork() == appNet {
+					t.Fatalf("serving net = %v, want a network other than %s", net, appNet)
+				}
+				if eg, ok := net.GetEgress().GetEgress().(*vxmachinepb.Egress_Everything); !ok || eg.Everything {
+					t.Fatalf("serving egress = %v, want none", net.GetEgress())
+				}
+			}
+			switch name {
+			case "passes":
+				if strings.Join(sent, ", ") != "GET /healthz, GET /receipts, POST /notes?text=hi" {
+					t.Fatalf("sent %q", sent)
+				}
+				if !e.log.has("Dress rehearsal of ghcr.io/example/notes:v2 passed") {
+					t.Fatalf("no pass line in the log: %q", e.log.lines)
+				}
+			case "receipts break":
+				if strings.Join(sent, ", ") != "GET /healthz, GET /receipts" {
+					t.Fatalf("sent %q, want it to stop at the failing request", sent)
+				}
+				if !e.log.has("GET /receipts answered 500 Internal Server Error: receipt column overflow on row p5") {
+					t.Fatalf("the failing answer is not in the log: %q", e.log.lines)
+				}
+			}
+
+			assertNothingLabelled(t, e.c, purposeRehearse)
+			if e.mainTarget(t) != live || e.c.machines[live] == nil || !proto.Equal(e.c.machines[live].GetShape(), liveShape) {
+				t.Fatal("the dress rehearsal touched the live machine")
+			}
+			if len(e.c.points) != 0 || len(e.c.machines) != 1 || len(e.c.networks) != 1 {
+				t.Fatalf("left %d points, %d machines and %d networks", len(e.c.points), len(e.c.machines), len(e.c.networks))
 			}
 		})
 	}

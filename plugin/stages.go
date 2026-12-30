@@ -5,6 +5,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
+	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -19,8 +22,10 @@ import (
 
 // rehearse boots the new version's image in a machine of its own, with a
 // copy of the live machine's data disk, on a fresh network that lets nothing
-// out, and runs the rehearse command there. The live machine is only
-// captured, never changed. Everything the stage made is removed after.
+// out, and runs the rehearse command there. With rehearse.smoke it then
+// serves the new version on that migrated copy and checks it over HTTP. The
+// live machine is only captured, never changed. Everything the stage made is
+// removed after.
 func (r *run) rehearse(ctx context.Context) error {
 	spec := r.spec.Rehearse
 	if spec == nil {
@@ -99,8 +104,98 @@ func (r *run) rehearse(ctx context.Context) error {
 	if !res.ok() {
 		return fmt.Errorf("rehearsal failed: %s", res)
 	}
-	r.log.Successf("Rehearsal of %s passed against a copy of live data (%s)", r.spec.Image, res)
+	if len(spec.Smoke) == 0 {
+		r.log.Successf("Rehearsal of %s passed against a copy of live data (%s)", r.spec.Image, res)
+		return nil
+	}
+	r.log.Infof("The rehearse command passed (%s)", res)
+	return r.dressRehearse(ctx, m.GetId(), name, labels, network, data)
+}
+
+// dressRehearse starts the new version serving on the copy the rehearse
+// command just migrated, still on the sealed network, and sends it
+// rehearse.smoke. virtax cannot restart a machine with other args, so the
+// idle machine is removed, which leaves its disks, and a second machine
+// starts from a fresh boot disk with the migrated data disk.
+func (r *run) dressRehearse(ctx context.Context, idle, name string, labels map[string]string, network string, data []*vxmachinepb.Device) error {
+	spec := r.spec.Rehearse
+	// The idle machine is stopped with KILL, so what the command wrote is
+	// flushed first or it could be lost from the data disk.
+	if res, err := r.exec(ctx, idle, []string{"sync"}); err != nil || !res.ok() {
+		return fmt.Errorf("flush the migrated data in %s: %v %s", idle, err, res)
+	}
+	if _, err := r.vx.Machine.Stop(ctx, &machinepb.StopRequest{Machine: idle}); err != nil {
+		return fmt.Errorf("stop %s: %w", idle, err)
+	}
+	if err := r.waitPhase(ctx, idle, vxmachinepb.Phase_PHASE_STOPPED); err != nil {
+		return err
+	}
+	// The old boot disk stays labelled and goes with the rest at the end.
+	if _, err := r.vx.Machine.Remove(ctx, &machinepb.RemoveRequest{Machine: idle}); err != nil {
+		return fmt.Errorf("remove %s: %w", idle, err)
+	}
+	m, err := r.createFromImage(ctx, name+"-serve", labels, &vxmachinepb.Run{Args: r.spec.Args},
+		append([]*vxmachinepb.Device{netDevice(network, noEgress())}, data...))
+	if err != nil {
+		return err
+	}
+	if err := r.waitPhase(ctx, m.GetId(), vxmachinepb.Phase_PHASE_RUNNING); err != nil {
+		return err
+	}
+	r.log.Infof("Started %s serving the new version on the migrated copy, on the sealed network (egress: none)", m.GetId())
+
+	ctx, cancel := context.WithTimeout(ctx, spec.timeout())
+	defer cancel()
+	for i, c := range spec.Smoke {
+		resp, body, err := r.smokeRequest(ctx, m.GetId(), c, i == 0)
+		if err != nil {
+			return fmt.Errorf("dress rehearsal failed: %s %s: %w", c.method(), c.Path, err)
+		}
+		if resp.StatusCode != c.status() {
+			r.log.Errorf("%s %s answered %s: %s", c.method(), c.Path, resp.Status, excerpt(body))
+			return fmt.Errorf("dress rehearsal failed: %s %s answered %s, want %d", c.method(), c.Path, resp.Status, c.status())
+		}
+		if c.Contains != "" && !strings.Contains(body, c.Contains) {
+			r.log.Errorf("%s %s answered %s: %s", c.method(), c.Path, resp.Status, excerpt(body))
+			return fmt.Errorf("dress rehearsal failed: %s %s answered without %q in the body", c.method(), c.Path, c.Contains)
+		}
+		r.log.Infof("%s %s: %s", c.method(), c.Path, resp.Status)
+	}
+	r.log.Successf("Dress rehearsal of %s passed: the migration and %d requests against a copy of live data", r.spec.Image, len(spec.Smoke))
 	return nil
+}
+
+// smokeRequest sends c to the app and reads the answer. When first is set,
+// it retries until the app answers at all, since the app is still starting.
+func (r *run) smokeRequest(ctx context.Context, machine string, c SmokeCheck, first bool) (*http.Response, string, error) {
+	for {
+		resp, err := r.httpRequest(ctx, machine, c.method(), c.Path)
+		if err == nil {
+			defer resp.Body.Close()
+			b, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+			return resp, string(b), err
+		}
+		if !first {
+			return nil, "", err
+		}
+		if m, gerr := r.vx.Machine.Get(ctx, &machinepb.GetRequest{Machine: machine}); gerr == nil && m.GetPhase() != vxmachinepb.Phase_PHASE_RUNNING {
+			return nil, "", fmt.Errorf("the new version stopped (%s) before it answered: %w", m.GetPhase(), err)
+		}
+		select {
+		case <-ctx.Done():
+			return nil, "", fmt.Errorf("the app did not answer: %w (last try: %v)", ctx.Err(), err)
+		case <-time.After(pollInterval):
+		}
+	}
+}
+
+// excerpt is the start of an answer's body, for the stage log.
+func excerpt(body string) string {
+	body = strings.TrimSpace(body)
+	if len(body) > 200 {
+		return body[:200] + "..."
+	}
+	return body
 }
 
 // waitMounted waits until the guest has mounted a disk at path.
@@ -182,7 +277,13 @@ func (r *run) point(ctx context.Context) error {
 		r.log.Info("No live machine yet: nothing to capture. Skipping.")
 		return nil
 	}
-	pt, err := r.capture(ctx, live, r.spec.Name+"-before-"+r.short(), r.deploymentLabels(purposeRollback))
+	labels := r.deploymentLabels(purposeRollback)
+	if v, err := r.versionOf(ctx, live); err != nil {
+		return err
+	} else if v != "" {
+		labels[labelVersion] = v
+	}
+	pt, err := r.capture(ctx, live, r.spec.Name+"-before-"+r.short(), labels)
 	if err != nil {
 		return err
 	}
@@ -192,8 +293,24 @@ func (r *run) point(ctx context.Context) error {
 	if err := r.meta.PutDeploymentPluginMetadata(ctx, metaLive, live); err != nil {
 		return fmt.Errorf("record live machine: %w", err)
 	}
-	r.log.Successf("Captured point %s of %s for rollback", pt.GetId(), live)
+	r.log.Successf("Captured point %s of %s (version %q) for rollback", pt.GetId(), live, labels[labelVersion])
 	return nil
+}
+
+// versionOf is the version machine runs: its version label or, for a machine
+// made before versions were labelled, the image of the running deployment.
+func (r *run) versionOf(ctx context.Context, machine string) (string, error) {
+	m, err := r.vx.Machine.Get(ctx, &machinepb.GetRequest{Machine: machine})
+	if err != nil {
+		return "", fmt.Errorf("get %s: %w", machine, err)
+	}
+	if v := m.GetLabels()[labelVersion]; v != "" {
+		return v, nil
+	}
+	if r.runningImage != "" {
+		return imageTag(r.runningImage), nil
+	}
+	return "", nil
 }
 
 // canary starts the new version behind its own public port and checks it for
@@ -214,12 +331,24 @@ func (r *run) canary(ctx context.Context) error {
 	}
 	r.log.Infof("Canary port %s:%d routes to %s", p.GetAddress(), p.GetPort(), m.GetId())
 
+	var rate *errorWindow
+	if c.ErrorRate != nil {
+		if rate, err = r.startErrorRate(ctx, c.ErrorRate, m.GetId()); err != nil {
+			return err
+		}
+	}
 	end := time.Now().Add(c.duration())
 	for n := 1; ; n++ {
 		if err := r.check(ctx, c, m.GetId()); err != nil {
 			return fmt.Errorf("check %d: %w", n, err)
 		}
-		if !time.Now().Before(end) {
+		last := !time.Now().Before(end)
+		if rate != nil {
+			if err := rate.check(ctx, last); err != nil {
+				return fmt.Errorf("check %d: %w", n, err)
+			}
+		}
+		if last {
 			r.log.Successf("Canary passed %d checks over %s", n, c.duration())
 			return nil
 		}
@@ -304,15 +433,21 @@ func (r *run) promote(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	p, err := r.route(ctx, portMain, m.GetId())
+	return r.takeOver(ctx, m.GetId(), old)
+}
+
+// takeOver routes the main port to machine, removes old and every other
+// machine it replaced, releases the canary port and prunes rollback points.
+func (r *run) takeOver(ctx context.Context, machine, old string) error {
+	p, err := r.route(ctx, portMain, machine)
 	if err != nil {
 		return err
 	}
-	if err := r.meta.PutDeploymentPluginMetadata(ctx, metaLive, m.GetId()); err != nil {
+	if err := r.meta.PutDeploymentPluginMetadata(ctx, metaLive, machine); err != nil {
 		return fmt.Errorf("record live machine: %w", err)
 	}
-	r.log.Successf("Main port %s:%d routes to %s", p.GetAddress(), p.GetPort(), m.GetId())
-	if old != "" && old != m.GetId() {
+	r.log.Successf("Main port %s:%d routes to %s", p.GetAddress(), p.GetPort(), machine)
+	if old != "" && old != machine {
 		if err := r.removeMachine(ctx, old); err != nil {
 			return err
 		}
@@ -320,13 +455,13 @@ func (r *run) promote(ctx context.Context) error {
 	}
 	// A run that died after routing and before removing the old machine left
 	// it running; on a rerun it is no longer live, so find it by its labels.
-	if err := r.removeReplaced(ctx, m.GetId()); err != nil {
+	if err := r.removeReplaced(ctx, machine); err != nil {
 		return err
 	}
 	if err := r.releasePort(ctx, portCanary); err != nil {
 		return err
 	}
-	return r.removeOlderPoints(ctx)
+	return r.pruneRollbackPoints(ctx)
 }
 
 // removeReplaced removes the app's release and restore machines other than keep.
@@ -364,26 +499,142 @@ func (r *run) releasePort(ctx context.Context, role string) error {
 	return nil
 }
 
-// removeOlderPoints removes the rollback points of earlier deployments once
-// this one is promoted. This deployment's point stays, so it can still be
-// rolled back.
-func (r *run) removeOlderPoints(ctx context.Context) error {
+// rollbackPoints is the app's rollback points, this deployment's first, then
+// newest first.
+func (r *run) rollbackPoints(ctx context.Context) ([]*vxmachinepb.Point, error) {
 	a, err := r.vx.Point.List(ctx, &pointpb.ListRequest{Matching: &vxmachinepb.Matching{Labels: r.labels(labelPurpose, purposeRollback)}})
 	if err != nil {
-		return fmt.Errorf("list rollback points: %w", err)
+		return nil, fmt.Errorf("list rollback points: %w", err)
 	}
+	ps := a.GetPoints()
+	slices.SortStableFunc(ps, func(a, b *vxmachinepb.Point) int {
+		ownA, ownB := a.GetLabels()[labelDeployment] == r.deployment, b.GetLabels()[labelDeployment] == r.deployment
+		if ownA != ownB {
+			if ownA {
+				return -1
+			}
+			return 1
+		}
+		return b.GetMade().AsTime().Compare(a.GetMade().AsTime())
+	})
+	return ps, nil
+}
+
+// pruneRollbackPoints keeps the newest rollback point of each of the newest
+// keepPoints versions, this deployment's point always among them so it can
+// still be rolled back, and removes the rest. Failed releases also capture a
+// point, so counting points instead of versions would let repeats of one
+// version push out the earlier versions that VIRTAX_RESTORE should reach.
+func (r *run) pruneRollbackPoints(ctx context.Context) error {
+	ps, err := r.rollbackPoints(ctx)
+	if err != nil {
+		return err
+	}
+	keep := r.spec.keepPoints()
+	seen := map[string]bool{}
 	var errs []error
-	for _, p := range a.GetPoints() {
-		if p.GetLabels()[labelDeployment] == r.deployment {
+	for i, p := range ps {
+		v := p.GetLabels()[labelVersion]
+		own := i == 0 && p.GetLabels()[labelDeployment] == r.deployment
+		if own || (v != "" && !seen[v] && len(seen) < keep) || (v == "" && !seen[p.GetId()] && len(seen) < keep) {
+			if v == "" {
+				v = p.GetId() // an unlabelled point is its own version
+			}
+			seen[v] = true
 			continue
 		}
 		if _, err := r.vx.Point.Remove(ctx, &pointpb.RemoveRequest{Point: p.GetId()}); err != nil && !notFound(err) {
 			errs = append(errs, fmt.Errorf("remove point %s: %w", p.GetId(), err))
 			continue
 		}
-		r.log.Infof("Removed the rollback point %s of deployment %s", p.GetId(), p.GetLabels()[labelDeployment])
+		r.log.Infof("Removed the rollback point %s (version %q, deployment %s): the newest point of %d versions is kept",
+			p.GetId(), p.GetLabels()[labelVersion], p.GetLabels()[labelDeployment], keep)
 	}
 	return errors.Join(errs...)
+}
+
+// restore brings back an earlier release: it starts this deployment's release
+// machine from the newest kept rollback point of the version in image, routes
+// the main port to it and removes the machine it replaces. The machine runs
+// what the point holds, its data disk included, so writes made after that
+// point are not in it.
+func (r *run) restore(ctx context.Context) error {
+	start := time.Now()
+	version := imageTag(r.spec.Image)
+	old, err := r.live(ctx)
+	if err != nil {
+		return err
+	}
+	labels := r.deploymentLabels(purposeRelease)
+	m, err := r.findMachine(ctx, labels)
+	if err != nil {
+		return err
+	}
+	var id string
+	if m == nil {
+		pt, err := r.restorePoint(ctx, version)
+		if err != nil {
+			return err
+		}
+		id = pt.GetId()
+		if err := r.meta.PutDeploymentPluginMetadata(ctx, metaRestored, id); err != nil {
+			return fmt.Errorf("record restored point: %w", err)
+		}
+		network, err := r.appNetwork(ctx)
+		if err != nil {
+			return err
+		}
+		labels[labelVersion] = version
+		forkStart := time.Now()
+		if m, err = r.fork(ctx, pt, network, nil, r.spec.Name+"-"+r.short(), labels); err != nil {
+			return err
+		}
+		r.log.Infof("Started %s from point %s in %s (disk copy, create, until running)",
+			m.GetId(), id, time.Since(forkStart).Round(time.Millisecond))
+	} else {
+		if id, _, err = r.meta.GetDeploymentPluginMetadata(ctx, metaRestored); err != nil {
+			return fmt.Errorf("read restored point: %w", err)
+		}
+		if err := r.waitPhase(ctx, m.GetId(), vxmachinepb.Phase_PHASE_RUNNING); err != nil {
+			return err
+		}
+	}
+	routeStart := time.Now()
+	if _, err := r.route(ctx, portMain, m.GetId()); err != nil {
+		return err
+	}
+	r.log.Infof("Routed the main port to it in %s", time.Since(routeStart).Round(time.Millisecond))
+	r.log.Successf("Restored point %s (version %s) as %s and routed the main port to it in %s",
+		id, version, m.GetId(), time.Since(start).Round(time.Millisecond))
+	return r.takeOver(ctx, m.GetId(), old)
+}
+
+// restorePoint is the newest kept rollback point of version from an earlier
+// deployment.
+func (r *run) restorePoint(ctx context.Context, version string) (*vxmachinepb.Point, error) {
+	ps, err := r.rollbackPoints(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var kept []string
+	for _, p := range ps {
+		l := p.GetLabels()
+		if l[labelDeployment] == r.deployment {
+			continue
+		}
+		if l[labelVersion] == version {
+			return r.waitPoint(ctx, p.GetId())
+		}
+		v := l[labelVersion]
+		if v == "" {
+			v = "unlabelled"
+		}
+		kept = append(kept, fmt.Sprintf("%s (%s)", v, p.GetId()))
+	}
+	if len(kept) == 0 {
+		return nil, fmt.Errorf("no rollback point of version %q is kept, and none of any other version", version)
+	}
+	return nil, fmt.Errorf("no rollback point of version %q is kept; kept, newest first: %s", version, strings.Join(kept, ", "))
 }
 
 // rollback puts the main port back on the old version. When the new version
@@ -412,6 +663,9 @@ func (r *run) rollback(ctx context.Context) error {
 			return err
 		}
 		labels := r.deploymentLabels(purposeRestore)
+		if v := pt.GetLabels()[labelVersion]; v != "" {
+			labels[labelVersion] = v
+		}
 		restored, err := r.findMachine(ctx, labels)
 		if err != nil {
 			return err

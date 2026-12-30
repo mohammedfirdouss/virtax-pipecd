@@ -9,6 +9,14 @@
 //	v2    schema 2 (amounts in cents); the migration cannot read imported rows
 //	v2.1  the migration reads them, but the server leaks memory
 //	v2.2  the migration reads them and nothing leaks
+//	v2.3  the same as v2.2
+//	v2.4  the migration passes, but /receipts fails on the imported
+//	      1.050,00 EUR row: its amount does not fit the receipt column
+//	v2.5  like v2.2, but every 5th request answers 500
+//
+// Every release serves /metrics: http_requests_total counts the requests to
+// paths other than /healthz and /metrics, and http_errors_total those of them
+// that answered 5xx.
 package main
 
 import (
@@ -23,6 +31,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -32,6 +41,8 @@ var (
 	schema       = "1"
 	readsImports = "true" // the migration understands rows imported in the old format
 	leakMiB      = "0"    // MiB the server keeps every second and never frees
+	receiptWidth = "0"    // characters an amount may take on /receipts; 0 means any
+	failEvery    = "0"    // every n-th request answers 500; 0 never
 )
 
 func main() {
@@ -174,6 +185,16 @@ func serve(dir, addr string) {
 	http.HandleFunc("/healthz", func(w http.ResponseWriter, _ *http.Request) {
 		fmt.Fprintf(w, "ok %s\n", version)
 	})
+	http.HandleFunc("/receipts", func(w http.ResponseWriter, _ *http.Request) {
+		mu.Lock()
+		defer mu.Unlock()
+		out, err := receipts(dir)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		fmt.Fprint(w, out)
+	})
 	http.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		mu.Lock()
 		defer mu.Unlock()
@@ -200,7 +221,83 @@ func serve(dir, addr string) {
 		fmt.Fprintf(w, "PayLane %s, ledger schema %s, %d payments\n", version, readSchema(dir), rows)
 	})
 	log.Printf("paylane %s serving on %s, ledger %s", version, addr, dir)
-	log.Fatal(http.ListenAndServe(addr, nil))
+	log.Fatal(http.ListenAndServe(addr, counted(http.DefaultServeMux)))
+}
+
+var requests, errors5xx atomic.Int64
+
+// counted counts requests and 5xx answers for /metrics, and fails every
+// failEvery-th request. /healthz and /metrics are not counted.
+func counted(next http.Handler) http.Handler {
+	every, _ := strconv.ParseInt(failEvery, 10, 64)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/metrics":
+			w.Header().Set("Content-Type", "text/plain; version=0.0.4")
+			fmt.Fprintf(w, "# TYPE http_requests_total counter\nhttp_requests_total %d\n", requests.Load())
+			fmt.Fprintf(w, "# TYPE http_errors_total counter\nhttp_errors_total %d\n", errors5xx.Load())
+			return
+		case "/healthz":
+			next.ServeHTTP(w, r)
+			return
+		}
+		rec := &status{ResponseWriter: w, code: http.StatusOK}
+		if n := requests.Add(1); every > 0 && n%every == 0 {
+			http.Error(rec, "paylane "+version+": injected fault", http.StatusInternalServerError)
+		} else {
+			next.ServeHTTP(rec, r)
+		}
+		if rec.code >= 500 {
+			errors5xx.Add(1)
+		}
+	})
+}
+
+// status records the status code a handler answers with.
+type status struct {
+	http.ResponseWriter
+	code int
+}
+
+func (s *status) WriteHeader(code int) {
+	s.code = code
+	s.ResponseWriter.WriteHeader(code)
+}
+
+// receipts lists every payment with its amount in euros.
+func receipts(dir string) (string, error) {
+	b, err := os.ReadFile(ledgerFile(dir))
+	if err != nil {
+		return "", err
+	}
+	stored := readSchema(dir)
+	width, _ := strconv.Atoi(receiptWidth)
+	var out strings.Builder
+	fmt.Fprintf(&out, "PayLane %s receipts\n", version)
+	n := 0
+	for _, line := range strings.Split(string(b), "\n") {
+		id, amount, ok := strings.Cut(line, "\t")
+		if !ok {
+			continue
+		}
+		var cents int64
+		if stored == "2" {
+			cents, err = strconv.ParseInt(amount, 10, 64)
+		} else {
+			cents, err = toCents(amount)
+		}
+		if err != nil {
+			return "", fmt.Errorf("row %s: %w", id, err)
+		}
+		euros := fmt.Sprintf("%d.%02d", cents/100, cents%100)
+		if width > 0 && len(euros) > width {
+			return "", fmt.Errorf("row %s: amount %s does not fit the %d-character receipt column", id, euros, width)
+		}
+		fmt.Fprintf(&out, "%s\t%s EUR\n", id, euros)
+		n++
+	}
+	fmt.Fprintf(&out, "%d receipts\n", n)
+	return out.String(), nil
 }
 
 // leak keeps mib MiB every second, touching every page so the guest counts it.
