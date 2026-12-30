@@ -34,7 +34,7 @@ type stage struct {
 var stageOrder = []string{StageRehearse, StagePoint, StageCanary, StagePromote, StageRollback}
 
 var stages = map[string]stage{
-	StageRehearse: {description: "Run the rehearse command in an isolated fork of the live machine", exec: (*run).rehearse},
+	StageRehearse: {description: "Boot the new image on a copy of live data, on a sealed network, and run the rehearse command", exec: (*run).rehearse},
 	StagePoint:    {description: "Capture a point of the live machine for rollback", exec: (*run).point},
 	StageCanary:   {description: "Start the new version behind the canary port and check it", exec: (*run).canary},
 	StagePromote:  {description: "Route the main port to the new version and remove the old machine", exec: (*run).promote},
