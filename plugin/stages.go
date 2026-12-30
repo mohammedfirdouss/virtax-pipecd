@@ -69,7 +69,8 @@ func (r *run) rehearse(ctx context.Context) error {
 		return err
 	}
 	// The machine idles rather than serving, so only the command touches the data.
-	idle := &vxmachinepb.Run{Command: []string{"sleep", "1000000000"}}
+	// Args are set too: virtax appends the image's CMD to a command given alone.
+	idle := &vxmachinepb.Run{Command: []string{"sleep"}, Args: []string{"1000000000"}}
 	m, err := r.createFromImage(ctx, name, labels, idle, append([]*vxmachinepb.Device{netDevice(network, noEgress())}, data...))
 	if err != nil {
 		return err

@@ -267,9 +267,15 @@ func TestRehearseRunsNewImageOnCopyOfLiveData(t *testing.T) {
 			appNet := e.c.machines[live].GetShape().GetDevices()[1].GetNet().GetNetwork()
 			var box *vxclusterpb.Placed
 			var ran []string
+			synced := false
 			e.c.exec = func(m string, cmd []string) (int32, string) {
 				if out, ok := catProc(cmd); ok {
 					return 0, out
+				}
+				if strings.Join(cmd, " ") == "sync" {
+					// Live must flush before capture, or the data copy misses recent writes.
+					synced = synced || m == live && len(e.c.points) == 0
+					return 0, ""
 				}
 				ran = cmd
 				box = proto.Clone(e.c.machines[m]).(*vxclusterpb.Placed)
@@ -280,6 +286,9 @@ func TestRehearseRunsNewImageOnCopyOfLiveData(t *testing.T) {
 			if tc.wantErr == "" && err != nil || tc.wantErr != "" && (err == nil || !strings.Contains(err.Error(), tc.wantErr)) {
 				t.Fatalf("err = %v, want %q", err, tc.wantErr)
 			}
+			if !synced {
+				t.Fatal("live was not flushed before it was captured")
+			}
 			if strings.Join(ran, " ") != "notes migrate" || box == nil || box.Id == live {
 				t.Fatalf("ran %q in %v, want it in a machine other than live", ran, box)
 			}
@@ -289,7 +298,8 @@ func TestRehearseRunsNewImageOnCopyOfLiveData(t *testing.T) {
 			if img := e.c.image[oci.GetDisk()]; img != "ghcr.io/example/notes:v2" {
 				t.Fatalf("rehearsal boots %q, want the new image", img)
 			}
-			if oci.GetInside().GetRun().GetCommand()[0] != "sleep" {
+			// Args must be set: virtax appends the image's CMD to a command given alone.
+			if run := oci.GetInside().GetRun(); strings.Join(run.GetCommand(), " ") != "sleep" || strings.Join(run.GetArgs(), " ") != "1000000000" {
 				t.Fatalf("rehearsal machine runs %v, want it idle", oci.GetInside().GetRun())
 			}
 			var net *vxmachinepb.NetDevice

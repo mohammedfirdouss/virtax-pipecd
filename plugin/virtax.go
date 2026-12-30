@@ -460,6 +460,12 @@ func (r *run) waitDisk(ctx context.Context, id string) error {
 }
 
 func (r *run) capture(ctx context.Context, machine, name string, labels map[string]string) (*vxmachinepb.Point, error) {
+	// A point's disks hold only what the guest has written out; writes still in
+	// its page cache are in the point's memory. Copies of the data disk are used
+	// without that memory, so the guest flushes first.
+	if res, err := r.exec(ctx, machine, []string{"sync"}); err != nil || !res.ok() {
+		r.log.Infof("Could not flush %s before capturing it (%v %s); recent writes may be missing from copies of its disks", machine, err, res)
+	}
 	p, err := r.vx.Machine.Capture(ctx, &machinepb.CaptureRequest{Machine: machine, Described: described(name, labels)})
 	if err != nil {
 		return nil, fmt.Errorf("capture %s: %w", machine, err)
