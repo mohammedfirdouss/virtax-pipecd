@@ -92,6 +92,7 @@ spec:
       name: paylane
       image: @ADDR@:5000/paylane:v1
       port: 8080
+      keepPoints: 3
       cpus: 1
       memoryMiB: 512
       data:
@@ -109,6 +110,9 @@ spec:
         duration: 20s
         interval: 2s
         maxMemoryMiB: 200
+        errorRate:
+          max: 0.05
+          probePath: /
 EOF
   sed -i "s/@ADDR@/$ADDR/" ~/apps/paylane/app.pipecd.yaml
   git -C ~/apps add -A && git -C ~/apps -c user.name=pipecd -c user.email=pipecd@localhost commit -qm "Add paylane" && git -C ~/apps push -q origin main
