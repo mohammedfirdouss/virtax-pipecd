@@ -312,10 +312,35 @@ func (r *run) promote(ctx context.Context) error {
 		}
 		r.log.Infof("Removed the old machine %s", old)
 	}
+	// A run that died after routing and before removing the old machine left
+	// it running; on a rerun it is no longer live, so find it by its labels.
+	if err := r.removeReplaced(ctx, m.GetId()); err != nil {
+		return err
+	}
 	if err := r.releasePort(ctx, portCanary); err != nil {
 		return err
 	}
 	return r.removeOlderPoints(ctx)
+}
+
+// removeReplaced removes the app's release and restore machines other than keep.
+func (r *run) removeReplaced(ctx context.Context, keep string) error {
+	for _, purpose := range []string{purposeRelease, purposeRestore} {
+		ms, err := r.vx.Machine.List(ctx, &machinepb.ListRequest{Matching: &vxmachinepb.Matching{Labels: r.labels(labelPurpose, purpose)}})
+		if err != nil {
+			return fmt.Errorf("list machines: %w", err)
+		}
+		for _, x := range ms.GetMachines() {
+			if x.GetId() == keep {
+				continue
+			}
+			if err := r.removeMachine(ctx, x.GetId()); err != nil {
+				return err
+			}
+			r.log.Infof("Removed the replaced machine %s", x.GetId())
+		}
+	}
+	return nil
 }
 
 // releasePort gives back the app's port of this role, if it has one. The

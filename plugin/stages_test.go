@@ -435,3 +435,30 @@ func TestStagesConvergeWhenRerun(t *testing.T) {
 		t.Fatalf("points=%d machines=%d ports=%v", points, machines, ports)
 	}
 }
+
+// A promote that died after routing the main port, before removing the old
+// machine, must still remove it when the stage runs again.
+func TestPromoteRerunAfterPartialRunRemovesOldMachine(t *testing.T) {
+	e := newEnv(t)
+	old := e.seedLive(t)
+	ctx := context.Background()
+	if err := e.step(t, StagePoint); err != nil {
+		t.Fatal(err)
+	}
+	m, err := e.run.candidate(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.run.route(ctx, portMain, m.GetId()); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.step(t, StagePromote); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := e.c.machines[old]; ok {
+		t.Errorf("old machine %s still exists after promote rerun", old)
+	}
+	if _, ok := e.c.machines[m.GetId()]; !ok {
+		t.Errorf("promoted machine %s was removed", m.GetId())
+	}
+}
