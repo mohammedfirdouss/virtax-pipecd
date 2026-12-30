@@ -1,0 +1,341 @@
+package main
+
+import (
+	"context"
+	"fmt"
+	"net"
+	"net/http"
+	"net/http/httptest"
+	"strconv"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/pipe-cd/piped-plugin-sdk-go/unit"
+
+	vxmachinepb "github.com/mohammedfirdouss/virtax-pipecd/virtax/gen/machine"
+)
+
+func init() { pollInterval = time.Millisecond }
+
+type memMeta struct {
+	mu sync.Mutex
+	m  map[string]string
+}
+
+func (f *memMeta) GetDeploymentPluginMetadata(_ context.Context, k string) (string, bool, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	v, ok := f.m[k]
+	return v, ok, nil
+}
+
+func (f *memMeta) PutDeploymentPluginMetadata(_ context.Context, k, v string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.m[k] = v
+	return nil
+}
+
+type memLog struct {
+	mu    sync.Mutex
+	lines []string
+}
+
+func (l *memLog) add(s string) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.lines = append(l.lines, s)
+}
+func (l *memLog) Write(b []byte) (int, error)         { l.add(string(b)); return len(b), nil }
+func (l *memLog) Info(s string)                       { l.add(s) }
+func (l *memLog) Infof(f string, a ...interface{})    { l.add(fmt.Sprintf(f, a...)) }
+func (l *memLog) Success(s string)                    { l.add(s) }
+func (l *memLog) Successf(f string, a ...interface{}) { l.add(fmt.Sprintf(f, a...)) }
+func (l *memLog) Error(s string)                      { l.add(s) }
+func (l *memLog) Errorf(f string, a ...interface{})   { l.add(fmt.Sprintf(f, a...)) }
+
+func (l *memLog) has(sub string) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	for _, s := range l.lines {
+		if strings.Contains(s, sub) {
+			return true
+		}
+	}
+	return false
+}
+
+const meminfo = "MemTotal: 1048576 kB\nMemAvailable: 786432 kB\n" // 256 MiB used
+
+type env struct {
+	c    *cluster
+	run  *run
+	meta *memMeta
+	log  *memLog
+	// health is what the canary HTTP probe answers.
+	health int
+}
+
+// newEnv makes an in-memory cluster with the app network, and an HTTP server
+// standing in for whatever the public ports route to.
+func newEnv(t *testing.T) *env {
+	c, vx := newCluster(t)
+	e := &env{c: c, meta: &memMeta{m: map[string]string{}}, log: &memLog{}, health: http.StatusOK}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(e.health) }))
+	t.Cleanup(srv.Close)
+	_, port, _ := net.SplitHostPort(srv.Listener.Addr().String())
+	p, _ := strconv.Atoi(port)
+	c.portNumber = uint32(p)
+	c.exec = func(_ string, cmd []string) (int32, string) {
+		if strings.Join(cmd, " ") == "cat /proc/meminfo" {
+			return 0, meminfo
+		}
+		return 0, ""
+	}
+	e.run = &run{
+		vx: vx,
+		spec: &AppSpec{
+			Name: "notes", Image: "ghcr.io/example/notes:v2", Port: 8080,
+			Rehearse: &RehearseSpec{Command: []string{"notes", "migrate"}},
+			Canary:   &CanarySpec{HTTPPath: "/healthz", MaxMemoryMiB: 300, Duration: unit.Duration(5 * time.Millisecond), Interval: unit.Duration(time.Millisecond)},
+		},
+		target:     &DeployTargetConfig{Network: "web"},
+		deployment: "dep-0002-abcdef",
+		meta:       e.meta,
+		log:        e.log,
+	}
+	return e
+}
+
+// seedLive makes v1 the way an earlier deployment would have left it: a
+// running machine with the main port routed to it.
+func (e *env) seedLive(t *testing.T) string {
+	t.Helper()
+	ctx := context.Background()
+	prev := *e.run
+	prev.deployment = "dep-0001-000000"
+	m, err := prev.candidate(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := prev.route(ctx, portMain, m.GetId()); err != nil {
+		t.Fatal(err)
+	}
+	return m.GetId()
+}
+
+func (e *env) mainTarget(t *testing.T) string {
+	t.Helper()
+	p, err := e.run.findPort(context.Background(), portMain)
+	if err != nil || p == nil {
+		t.Fatalf("main port: %v, %v", p, err)
+	}
+	return p.GetTo().GetMachine()
+}
+
+func (e *env) step(t *testing.T, name string) error {
+	t.Helper()
+	return stages[name].exec(e.run, context.Background())
+}
+
+func TestReleaseThenRollbackFromPoint(t *testing.T) {
+	e := newEnv(t)
+	old := e.seedLive(t)
+
+	for _, s := range []string{StagePoint, StageCanary, StagePromote} {
+		if err := e.step(t, s); err != nil {
+			t.Fatalf("%s: %v", s, err)
+		}
+	}
+	pointID := e.meta.m[metaPoint]
+	if e.c.points[pointID].GetOf() != old {
+		t.Fatalf("recorded point %q is not of the old machine %s", pointID, old)
+	}
+	cand := e.meta.m[metaCandidate]
+	if got := e.mainTarget(t); got != cand || got == old {
+		t.Fatalf("main port routes to %s, want the candidate %s", got, cand)
+	}
+	if _, ok := e.c.machines[old]; ok {
+		t.Fatal("promote left the old machine running")
+	}
+	if !e.log.has("Memory 256 MiB of at most 300 MiB") {
+		t.Fatal("canary did not read memory")
+	}
+
+	if err := e.step(t, StageRollback); err != nil {
+		t.Fatal(err)
+	}
+	restored := e.mainTarget(t)
+	if from := e.c.starts[restored].GetPoint().GetPoint(); from != pointID {
+		t.Fatalf("main port routes to %s, started from point %q, want %q", restored, from, pointID)
+	}
+	if _, ok := e.c.machines[cand]; ok {
+		t.Fatal("rollback left the failed machine")
+	}
+	if !e.log.has("Restored point " + pointID) {
+		t.Fatalf("no restore timing in the log: %q", e.log.lines)
+	}
+
+	// Rolling back again converges on the same machine.
+	if err := e.step(t, StageRollback); err != nil {
+		t.Fatal(err)
+	}
+	if e.mainTarget(t) != restored {
+		t.Fatal("a second rollback moved the main port")
+	}
+}
+
+func TestFailedCanaryRollbackKeepsOldMachine(t *testing.T) {
+	e := newEnv(t)
+	old := e.seedLive(t)
+	e.health = http.StatusInternalServerError
+
+	if err := e.step(t, StagePoint); err != nil {
+		t.Fatal(err)
+	}
+	err := e.step(t, StageCanary)
+	if err == nil || !strings.Contains(err.Error(), "500") {
+		t.Fatalf("canary err = %v, want a 500", err)
+	}
+	cand := e.meta.m[metaCandidate]
+	if err := e.step(t, StageRollback); err != nil {
+		t.Fatal(err)
+	}
+	if got := e.mainTarget(t); got != old {
+		t.Fatalf("main port routes to %s, want the old machine %s", got, old)
+	}
+	if _, ok := e.c.machines[cand]; ok {
+		t.Fatal("rollback left the canary machine")
+	}
+	for _, m := range e.c.machines {
+		if m.Labels[labelPurpose] == purposeRestore {
+			t.Fatal("rollback restored a point although the old machine still served")
+		}
+	}
+}
+
+func TestCanaryOverMemoryFails(t *testing.T) {
+	e := newEnv(t)
+	e.run.spec.Canary.MaxMemoryMiB = 100
+	if err := e.step(t, StageCanary); err == nil || !strings.Contains(err.Error(), "over the 100 MiB limit") {
+		t.Fatalf("err = %v", err)
+	}
+}
+
+func TestRehearseRunsInIsolatedForkAndCleansUp(t *testing.T) {
+	for name, tc := range map[string]struct {
+		code    int32
+		wantErr string
+	}{
+		"passes": {0, ""},
+		"fails":  {3, "exit code 3"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			e := newEnv(t)
+			live := e.seedLive(t)
+			appNet := e.c.machines[live].GetShape().GetDevices()[1].GetNet().GetNetwork()
+			var forkNet *vxmachinepb.NetDevice
+			e.c.exec = func(m string, cmd []string) (int32, string) {
+				if m == live {
+					t.Error("rehearse ran in the live machine")
+				}
+				for _, d := range e.c.machines[m].GetShape().GetDevices() {
+					if n := d.GetNet(); n != nil {
+						forkNet = n
+					}
+				}
+				return tc.code, "migrated 3 tables\n"
+			}
+
+			err := e.step(t, StageRehearse)
+			if tc.wantErr == "" && err != nil || tc.wantErr != "" && (err == nil || !strings.Contains(err.Error(), tc.wantErr)) {
+				t.Fatalf("err = %v, want %q", err, tc.wantErr)
+			}
+			if forkNet == nil || forkNet.GetNetwork() == appNet {
+				t.Fatalf("fork net = %v, want a network other than %s", forkNet, appNet)
+			}
+			rules := forkNet.GetEgress().GetRules().GetRules()
+			if len(rules) != 1 || rules[0].GetAction() != vxmachinepb.Rule_ACTION_DENY || rules[0].GetTo() != "0.0.0.0/0" {
+				t.Fatalf("fork egress = %v, want deny all", forkNet.GetEgress())
+			}
+			if !e.log.has("migrated 3 tables") {
+				t.Fatal("command output is not in the stage log")
+			}
+			assertNothingLabelled(t, e.c, purposeRehearse)
+			if e.mainTarget(t) != live || e.c.machines[live] == nil {
+				t.Fatal("rehearse touched the live machine")
+			}
+		})
+	}
+}
+
+func assertNothingLabelled(t *testing.T, c *cluster, purpose string) {
+	t.Helper()
+	for _, m := range c.machines {
+		if m.Labels[labelPurpose] == purpose {
+			t.Errorf("machine %s left", m.Id)
+		}
+	}
+	for _, d := range c.disks {
+		if d.Labels[labelPurpose] == purpose {
+			t.Errorf("disk %s left", d.Id)
+		}
+	}
+	for _, p := range c.points {
+		if p.Labels[labelPurpose] == purpose {
+			t.Errorf("point %s left", p.Id)
+		}
+	}
+	for _, n := range c.networks {
+		if n.Labels[labelPurpose] == purpose {
+			t.Errorf("network %s left", n.Id)
+		}
+	}
+}
+
+func TestFirstDeployment(t *testing.T) {
+	e := newEnv(t)
+	for _, s := range []string{StageRehearse, StagePoint, StagePromote} {
+		if err := e.step(t, s); err != nil {
+			t.Fatalf("%s: %v", s, err)
+		}
+	}
+	if _, ok := e.meta.m[metaPoint]; ok {
+		t.Fatal("recorded a point with no live machine")
+	}
+	if got := e.mainTarget(t); got != e.meta.m[metaCandidate] {
+		t.Fatalf("main port routes to %q", got)
+	}
+	// With no point, a promoted first version stays in place.
+	if err := e.step(t, StageRollback); err == nil {
+		t.Fatal("want an error: nothing to roll back to")
+	}
+}
+
+func TestStagesConvergeWhenRerun(t *testing.T) {
+	e := newEnv(t)
+	e.seedLive(t)
+	for _, s := range []string{StagePoint, StagePoint, StageCanary, StageCanary, StagePromote, StagePromote} {
+		if err := e.step(t, s); err != nil {
+			t.Fatalf("%s: %v", s, err)
+		}
+	}
+	var points, machines int
+	for _, p := range e.c.points {
+		if p.Labels[labelPurpose] == purposeRollback {
+			points++
+		}
+	}
+	for range e.c.machines {
+		machines++
+	}
+	ports := map[string]int{}
+	for _, p := range e.c.ports {
+		ports[p.Labels[labelPort]]++
+	}
+	if points != 1 || machines != 1 || ports[portMain] != 1 || ports[portCanary] != 1 {
+		t.Fatalf("points=%d machines=%d ports=%v", points, machines, ports)
+	}
+}

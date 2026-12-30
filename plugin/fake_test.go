@@ -1,0 +1,446 @@
+package main
+
+import (
+	"context"
+	"fmt"
+	"net"
+	"sync"
+	"testing"
+
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/credentials/insecure"
+	"google.golang.org/grpc/status"
+	"google.golang.org/grpc/test/bufconn"
+	"google.golang.org/protobuf/proto"
+
+	"github.com/mohammedfirdouss/virtax-pipecd/virtax"
+	vxclusterpb "github.com/mohammedfirdouss/virtax-pipecd/virtax/gen/cluster"
+	diskpb "github.com/mohammedfirdouss/virtax-pipecd/virtax/gen/control/disk"
+	insidepb "github.com/mohammedfirdouss/virtax-pipecd/virtax/gen/control/inside"
+	machinepb "github.com/mohammedfirdouss/virtax-pipecd/virtax/gen/control/machine"
+	networkpb "github.com/mohammedfirdouss/virtax-pipecd/virtax/gen/control/network"
+	pointpb "github.com/mohammedfirdouss/virtax-pipecd/virtax/gen/control/point"
+	portpb "github.com/mohammedfirdouss/virtax-pipecd/virtax/gen/control/port"
+	rangepb "github.com/mohammedfirdouss/virtax-pipecd/virtax/gen/control/range"
+	vxmachinepb "github.com/mohammedfirdouss/virtax-pipecd/virtax/gen/machine"
+)
+
+// cluster is an in-memory virtax control plane: enough of Machine, Disk,
+// Point, Network, Port, Range and Inside for the stages, served over gRPC so
+// the plugin talks to it through the real generated clients.
+type cluster struct {
+	mu       sync.Mutex
+	n        int
+	machines map[string]*vxclusterpb.Placed
+	starts   map[string]*vxmachinepb.Start
+	disks    map[string]*vxmachinepb.Disk
+	points   map[string]*vxmachinepb.Point
+	networks map[string]*vxmachinepb.Network
+	ports    map[string]*vxclusterpb.PublicPort
+	// portNumber is what every allocated port gets, so a test can serve it.
+	portNumber uint32
+	// exec answers Inside/Exec with an exit code and output.
+	exec func(machine string, command []string) (int32, string)
+}
+
+func newCluster(t *testing.T) (*cluster, *virtax.Client) {
+	c := &cluster{
+		machines: map[string]*vxclusterpb.Placed{},
+		starts:   map[string]*vxmachinepb.Start{},
+		disks:    map[string]*vxmachinepb.Disk{},
+		points:   map[string]*vxmachinepb.Point{},
+		networks: map[string]*vxmachinepb.Network{},
+		ports:    map[string]*vxclusterpb.PublicPort{},
+		exec:     func(string, []string) (int32, string) { return 0, "" },
+	}
+	lis := bufconn.Listen(1 << 20)
+	srv := grpc.NewServer()
+	machinepb.RegisterMachineServer(srv, machineSrv{cluster: c})
+	diskpb.RegisterDiskServer(srv, diskSrv{cluster: c})
+	pointpb.RegisterPointServer(srv, pointSrv{cluster: c})
+	networkpb.RegisterNetworkServer(srv, networkSrv{cluster: c})
+	portpb.RegisterPortServer(srv, portSrv{cluster: c})
+	rangepb.RegisterRangeServer(srv, rangeSrv{})
+	insidepb.RegisterInsideServer(srv, insideSrv{cluster: c})
+	go srv.Serve(lis)
+	t.Cleanup(srv.Stop)
+	conn, err := grpc.NewClient("passthrough:///bufnet",
+		grpc.WithContextDialer(func(ctx context.Context, _ string) (net.Conn, error) { return lis.DialContext(ctx) }),
+		grpc.WithTransportCredentials(insecure.NewCredentials()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { conn.Close() })
+	return c, virtax.New(conn)
+}
+
+func (c *cluster) id(prefix string) string {
+	c.n++
+	return fmt.Sprintf("%s_%d", prefix, c.n)
+}
+
+func matches(m *vxmachinepb.Matching, name string, labels map[string]string) bool {
+	if m.Name != nil && m.GetName() != name {
+		return false
+	}
+	for k, v := range m.GetLabels() {
+		if labels[k] != v {
+			return false
+		}
+	}
+	return true
+}
+
+func missing(what, id string) error { return status.Errorf(codes.NotFound, "no such %s %s", what, id) }
+
+func block(name, disk string) *vxmachinepb.Device {
+	return &vxmachinepb.Device{Kind: &vxmachinepb.Device_Block{Block: &vxmachinepb.BlockDevice{Name: name, Disk: disk}}}
+}
+
+type machineSrv struct {
+	machinepb.UnimplementedMachineServer
+	*cluster
+}
+
+func (c machineSrv) Create(_ context.Context, r *machinepb.CreateRequest) (*vxclusterpb.Placed, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	for _, d := range r.GetDevices() {
+		if n := d.GetNet(); n != nil {
+			if _, ok := c.networks[n.GetNetwork()]; !ok {
+				return nil, missing("network", n.GetNetwork())
+			}
+		}
+	}
+	shape := &vxmachinepb.Shape{}
+	var boot string
+	switch s := r.GetStart().GetFrom().(type) {
+	case *vxmachinepb.Start_Oci:
+		boot = s.Oci.GetDisk()
+		shape.Cpus, shape.Memory = s.Oci.GetSize().GetCpus(), s.Oci.GetSize().GetMemory()
+	case *vxmachinepb.Start_Point:
+		pt, ok := c.points[s.Point.GetPoint()]
+		if !ok {
+			return nil, missing("point", s.Point.GetPoint())
+		}
+		boot = s.Point.GetDisk()
+		shape.Cpus, shape.Memory = pt.GetShape().GetCpus(), pt.GetShape().GetMemory()
+	}
+	if d, ok := c.disks[boot]; !ok || d.Frozen {
+		return nil, status.Errorf(codes.FailedPrecondition, "boot disk %s missing or frozen", boot)
+	}
+	shape.Devices = append([]*vxmachinepb.Device{block("boot", boot)}, r.GetDevices()...)
+	m := &vxclusterpb.Placed{
+		Id: c.id("mch"), Name: r.GetDescribed().GetName(), Labels: r.GetDescribed().GetLabels().GetLabels(),
+		Shape: shape, Phase: vxmachinepb.Phase_PHASE_RUNNING, Wanted: vxmachinepb.Phase_PHASE_RUNNING,
+	}
+	c.machines[m.Id] = m
+	c.starts[m.Id] = r.GetStart()
+	return m, nil
+}
+
+func (c machineSrv) Get(_ context.Context, r *machinepb.GetRequest) (*vxclusterpb.Placed, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	m, ok := c.machines[r.GetMachine()]
+	if !ok {
+		return nil, missing("machine", r.GetMachine())
+	}
+	return m, nil
+}
+
+func (c machineSrv) List(_ context.Context, r *machinepb.ListRequest) (*machinepb.ListAnswer, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	a := &machinepb.ListAnswer{}
+	for _, m := range c.machines {
+		if matches(r.GetMatching(), m.Name, m.Labels) {
+			a.Machines = append(a.Machines, m)
+		}
+	}
+	return a, nil
+}
+
+func (c machineSrv) Stop(_ context.Context, r *machinepb.StopRequest) (*vxclusterpb.Wanted, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	m, ok := c.machines[r.GetMachine()]
+	if !ok {
+		return nil, missing("machine", r.GetMachine())
+	}
+	m.Phase, m.Wanted = vxmachinepb.Phase_PHASE_STOPPED, vxmachinepb.Phase_PHASE_STOPPED
+	return &vxclusterpb.Wanted{Machine: m.Id, Wanted: m.Wanted}, nil
+}
+
+func (c machineSrv) Remove(_ context.Context, r *machinepb.RemoveRequest) (*machinepb.RemoveAnswer, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	m, ok := c.machines[r.GetMachine()]
+	if !ok {
+		return nil, missing("machine", r.GetMachine())
+	}
+	if m.Phase != vxmachinepb.Phase_PHASE_STOPPED {
+		return nil, status.Error(codes.FailedPrecondition, "machine is running")
+	}
+	delete(c.machines, m.Id)
+	a := &machinepb.RemoveAnswer{Removed: m.Id}
+	for _, d := range m.GetShape().GetDevices() {
+		if b := d.GetBlock(); b != nil {
+			a.Left = append(a.Left, b.GetDisk())
+		}
+	}
+	return a, nil
+}
+
+func (c machineSrv) Capture(_ context.Context, r *machinepb.CaptureRequest) (*vxmachinepb.Point, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	m, ok := c.machines[r.GetMachine()]
+	if !ok {
+		return nil, missing("machine", r.GetMachine())
+	}
+	pt := &vxmachinepb.Point{
+		Id: c.id("pnt"), Of: m.Id, Name: r.GetDescribed().GetName(), Labels: r.GetDescribed().GetLabels().GetLabels(),
+		Shape: proto.Clone(m.Shape).(*vxmachinepb.Shape), Ready: true,
+	}
+	for _, d := range m.GetShape().GetDevices() {
+		if b := d.GetBlock(); b != nil {
+			frozen := &vxmachinepb.Disk{Id: c.id("dsk"), Ready: true, Frozen: true}
+			c.disks[frozen.Id] = frozen
+			pt.Disks = append(pt.Disks, &vxmachinepb.PointDisk{Name: b.GetName(), Disk: frozen.Id})
+		}
+	}
+	c.points[pt.Id] = pt
+	return pt, nil
+}
+
+type diskSrv struct {
+	diskpb.UnimplementedDiskServer
+	*cluster
+}
+
+func (c diskSrv) newDisk(d *vxmachinepb.Described) *vxmachinepb.Disk {
+	disk := &vxmachinepb.Disk{Id: c.id("dsk"), Ready: true, Name: d.GetName(), Labels: d.GetLabels().GetLabels()}
+	c.disks[disk.Id] = disk
+	return disk
+}
+
+func (c diskSrv) FromImage(_ context.Context, r *diskpb.FromImageRequest) (*vxmachinepb.Disk, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.newDisk(r.GetDescribed()), nil
+}
+
+func (c diskSrv) Copy(_ context.Context, r *diskpb.CopyRequest) (*vxmachinepb.Disk, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if _, ok := c.disks[r.GetDisk()]; !ok {
+		return nil, missing("disk", r.GetDisk())
+	}
+	return c.newDisk(r.GetDescribed()), nil
+}
+
+func (c diskSrv) Ready(_ context.Context, r *diskpb.ReadyRequest) (*vxmachinepb.Disk, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	d, ok := c.disks[r.GetDisk()]
+	if !ok {
+		return nil, missing("disk", r.GetDisk())
+	}
+	return d, nil
+}
+
+func (c diskSrv) List(_ context.Context, r *diskpb.ListRequest) (*diskpb.ListAnswer, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	a := &diskpb.ListAnswer{}
+	for _, d := range c.disks {
+		if matches(r.GetMatching(), d.Name, d.Labels) {
+			a.Disks = append(a.Disks, d)
+		}
+	}
+	return a, nil
+}
+
+func (c diskSrv) Remove(_ context.Context, r *diskpb.RemoveRequest) (*diskpb.RemoveAnswer, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if _, ok := c.disks[r.GetDisk()]; !ok {
+		return nil, missing("disk", r.GetDisk())
+	}
+	for _, m := range c.machines {
+		for _, d := range m.GetShape().GetDevices() {
+			if d.GetBlock().GetDisk() == r.GetDisk() {
+				return nil, status.Errorf(codes.FailedPrecondition, "disk %s in use by %s", r.GetDisk(), m.Id)
+			}
+		}
+	}
+	delete(c.disks, r.GetDisk())
+	return &diskpb.RemoveAnswer{Removed: r.GetDisk()}, nil
+}
+
+type pointSrv struct {
+	pointpb.UnimplementedPointServer
+	*cluster
+}
+
+func (c pointSrv) Ready(_ context.Context, r *pointpb.ReadyRequest) (*vxmachinepb.Point, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	p, ok := c.points[r.GetPoint()]
+	if !ok {
+		return nil, missing("point", r.GetPoint())
+	}
+	return p, nil
+}
+
+func (c pointSrv) List(_ context.Context, r *pointpb.ListRequest) (*pointpb.ListAnswer, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	a := &pointpb.ListAnswer{}
+	for _, p := range c.points {
+		if matches(r.GetMatching(), p.Name, p.Labels) {
+			a.Points = append(a.Points, p)
+		}
+	}
+	return a, nil
+}
+
+func (c pointSrv) Remove(_ context.Context, r *pointpb.RemoveRequest) (*pointpb.RemoveAnswer, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	p, ok := c.points[r.GetPoint()]
+	if !ok {
+		return nil, missing("point", r.GetPoint())
+	}
+	for _, d := range p.GetDisks() {
+		delete(c.disks, d.GetDisk())
+	}
+	delete(c.points, p.Id)
+	return &pointpb.RemoveAnswer{Removed: p.Id}, nil
+}
+
+type networkSrv struct {
+	networkpb.UnimplementedNetworkServer
+	*cluster
+}
+
+func (c networkSrv) Create(_ context.Context, r *networkpb.CreateRequest) (*vxmachinepb.Network, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	n := &vxmachinepb.Network{Id: c.id("net"), Name: r.GetDescribed().GetName(), Labels: r.GetDescribed().GetLabels().GetLabels()}
+	c.networks[n.Id] = n
+	return n, nil
+}
+
+func (c networkSrv) List(_ context.Context, r *networkpb.ListRequest) (*networkpb.ListAnswer, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	a := &networkpb.ListAnswer{}
+	for _, n := range c.networks {
+		if matches(r.GetMatching(), n.Name, n.Labels) {
+			a.Networks = append(a.Networks, n)
+		}
+	}
+	return a, nil
+}
+
+func (c networkSrv) Remove(_ context.Context, r *networkpb.RemoveRequest) (*networkpb.RemoveAnswer, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if _, ok := c.networks[r.GetNetwork()]; !ok {
+		return nil, missing("network", r.GetNetwork())
+	}
+	for _, m := range c.machines {
+		for _, d := range m.GetShape().GetDevices() {
+			if d.GetNet().GetNetwork() == r.GetNetwork() {
+				return nil, status.Errorf(codes.FailedPrecondition, "network in use by %s", m.Id)
+			}
+		}
+	}
+	delete(c.networks, r.GetNetwork())
+	return &networkpb.RemoveAnswer{Removed: r.GetNetwork()}, nil
+}
+
+type portSrv struct {
+	portpb.UnimplementedPortServer
+	*cluster
+}
+
+func (c portSrv) Allocate(_ context.Context, r *portpb.AllocateRequest) (*vxclusterpb.PublicPort, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if r.GetRange() != "public" {
+		return nil, status.Errorf(codes.NotFound, "no such range %s", r.GetRange())
+	}
+	p := &vxclusterpb.PublicPort{
+		Id: c.id("prt"), Range: r.GetRange(), Address: "127.0.0.1", Port: c.portNumber,
+		To: r.GetTo(), Name: r.GetDescribed().GetName(), Labels: r.GetDescribed().GetLabels().GetLabels(),
+	}
+	c.ports[p.Id] = p
+	return p, nil
+}
+
+func (c portSrv) List(_ context.Context, r *portpb.ListRequest) (*portpb.ListAnswer, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	a := &portpb.ListAnswer{}
+	for _, p := range c.ports {
+		if matches(r.GetMatching(), p.Name, p.Labels) {
+			a.Ports = append(a.Ports, p)
+		}
+	}
+	return a, nil
+}
+
+func (c portSrv) Point(_ context.Context, r *portpb.PointRequest) (*vxclusterpb.PublicPort, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	p, ok := c.ports[r.GetPort()]
+	if !ok {
+		return nil, missing("port", r.GetPort())
+	}
+	if _, ok := c.machines[r.GetTo().GetMachine()]; !ok {
+		return nil, missing("machine", r.GetTo().GetMachine())
+	}
+	p.To = r.GetTo()
+	return p, nil
+}
+
+type rangeSrv struct {
+	rangepb.UnimplementedRangeServer
+}
+
+func (rangeSrv) List(context.Context, *rangepb.ListRequest) (*rangepb.ListAnswer, error) {
+	return &rangepb.ListAnswer{Ranges: []*vxclusterpb.Range{
+		{Name: "hosts", Use: vxclusterpb.RangeUse(1)},
+		{Name: "public", Use: vxclusterpb.RangeUse_RANGE_USE_PORTS},
+	}}, nil
+}
+
+type insideSrv struct {
+	insidepb.UnimplementedInsideServer
+	*cluster
+}
+
+func (c insideSrv) Exec(s grpc.BidiStreamingServer[insidepb.ExecRequest, insidepb.Written]) error {
+	first, err := s.Recv()
+	if err != nil {
+		return err
+	}
+	start := first.GetStart()
+	c.mu.Lock()
+	_, ok := c.machines[start.GetMachine()]
+	c.mu.Unlock()
+	if !ok {
+		return missing("machine", start.GetMachine())
+	}
+	code, out := c.exec(start.GetMachine(), start.GetExec().GetCommand())
+	if out != "" {
+		if err := s.Send(&insidepb.Written{Written: &insidepb.Written_Output{Output: []byte(out)}}); err != nil {
+			return err
+		}
+	}
+	return s.Send(&insidepb.Written{Written: &insidepb.Written_Exited{Exited: &insidepb.Exited{Exited: &insidepb.Exited_Code{Code: code}}}})
+}
