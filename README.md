@@ -25,7 +25,7 @@ The plugin adds six stages to PipeCD.
 
 | Stage | What it does |
 | --- | --- |
-| `VIRTAX_REHEARSE` | 1. Captures a point of the live machine.<br>2. Copies the point's data disk.<br>3. Boots the **new** image with that copy mounted, on a new network with outbound traffic blocked.<br>4. Runs `rehearse.command`, for example a database migration.<br>5. Fails the deployment if the command exits non-zero.<br>6. Deletes the machine, disks, point and network either way.<br>The live machine is never changed. |
+| `VIRTAX_REHEARSE` | 1. Captures a point of the live machine.<br>2. Copies the point's data disk.<br>3. Boots the **new** image with that copy mounted, on a new network with outbound traffic blocked.<br>4. Runs `rehearse.command`, for example a database migration.<br>5. If `rehearse.smoke` is set, starts the new version serving (with its `args`) on the migrated copy, on the same sealed network, and sends it each listed HTTP request.<br>6. Fails the deployment if the command exits non-zero or a request gets the wrong answer.<br>7. Deletes the machines, disks, point and network either way.<br>The live machine is never changed. |
 | `VIRTAX_POINT` | Captures a point of the live machine and records its ID for rollback. The point is labelled with the version (image tag) the live machine runs. |
 | `VIRTAX_CANARY` | Starts the new version on a copy of the live data disk and routes a separate canary port to it. Checks it every `interval` for `duration` with:<br>- an HTTP GET to `httpPath`<br>- an optional `command` run inside the machine<br>- a memory limit (`maxMemoryMiB`) |
 | `VIRTAX_PROMOTE` | Points the main port at the new machine with one `Port/Point` call. Then removes the old machine and the canary port, and keeps only the newest `keepPoints` rollback points. |
@@ -39,8 +39,8 @@ Every stage can be re-run safely. Resources are found by label before anything n
 ```mermaid
 flowchart LR
   live["live machine (v1)"] -- capture point, copy data disk --> reh["v2 image + data copy<br/>sealed network"]
-  reh -- migration passes --> can["v2 on canary port"]
-  reh -- migration fails --> stop["deployment fails<br/>v1 untouched"]
+  reh -- migration and smoke requests pass --> can["v2 on canary port"]
+  reh -- migration or a smoke request fails --> stop["deployment fails<br/>v1 untouched"]
   can -- checks pass --> main["main port → v2"]
   can -- checks fail --> rb1["remove v2<br/>v1 still serving"]
   main -- cancelled / later failure --> rb2["restore v1 from point<br/>main port → v1"]
@@ -96,7 +96,7 @@ go build -o virtax-plugin ./plugin
 
 The unit tests run every stage against an in-memory virtax served over gRPC.
 
-The integration test runs PayLane v1, v2, v2.1 and v2.2 against a real cluster:
+The integration test runs PayLane v1, v2, v2.1, v2.2 and v2.4 against a real cluster:
 
 ```sh
 VIRTAX_ADDRESS=10.0.0.10:7400 VIRTAX_API_KEY=... \
@@ -129,7 +129,7 @@ Then, from a checkout of this repo:
    ADDR=<host address> scripts/cluster-setup.sh
    ```
 
-   This starts a private image registry, saves its credential in virtax, and pushes the five PayLane images. It prints the registry credential ID.
+   This starts a private image registry, saves its credential in virtax, and pushes the six PayLane images. It prints the registry credential ID.
 
 2. Start PipeCD:
 
@@ -219,6 +219,10 @@ spec:
         mountAt: /var/lib/paylane
       rehearse:
         command: ["paylane", "migrate"]
+        smoke:
+          - path: /healthz
+          - path: /receipts
+            contains: receipts
       canary:
         httpPath: /healthz
         maxMemoryMiB: 200
@@ -236,7 +240,12 @@ spec:
 | `data.mountAt` | with `rehearse` | | Where the app keeps its state. Must be an absolute path. |
 | `data.sizeMiB` | no | `1024` | Size of the empty data disk created on the first deployment. |
 | `rehearse.command` | with `rehearse` | | Command run in the new version against the copied data. |
-| `rehearse.timeout` | no | `5m` | Time limit for the rehearse command. |
+| `rehearse.timeout` | no | `5m` | Time limit for the rehearse command, and a separate one for the smoke requests. |
+| `rehearse.smoke` | no | | HTTP requests sent to the new version while it serves the migrated copy. Without it, only the command runs. |
+| `rehearse.smoke[].path` | with `smoke` | | Request path, starting with `/`. May include a query. |
+| `rehearse.smoke[].method` | no | `GET` | `GET`, `HEAD`, `POST`, `PUT`, `PATCH`, `DELETE` or `OPTIONS`. Requests have no body. |
+| `rehearse.smoke[].status` | no | `200` | Status the answer must have. |
+| `rehearse.smoke[].contains` | no | | Text the answer's body must contain. |
 | `canary.httpPath` | no | | Path for the HTTP health check. |
 | `canary.command` | no | | Command run inside the machine on each check. |
 | `canary.duration` | no | `1m` | How long the checks must keep passing. |
@@ -270,7 +279,7 @@ The client is a direct mapping of the RPCs, so the [virtax API reference](https:
 | [`plugin/`](plugin) | The pipedv1 plugin: stages, config, unit tests and the integration test |
 | [`virtax/`](virtax) | Go client, protobuf files and generated code |
 | [`cmd/vxping/`](cmd/vxping) | Minimal client example |
-| [`demo/paylane/`](demo/paylane) | Demo app with five releases (v1, v2, v2.1, v2.2, v2.3) |
+| [`demo/paylane/`](demo/paylane) | Demo app with six releases (v1, v2, v2.1, v2.2, v2.3, v2.4) |
 | [`scripts/`](scripts) | Cluster and PipeCD setup used for the end-to-end run |
 | [`docs/evidence.md`](docs/evidence.md) | End-to-end results, stage logs and screenshots |
 

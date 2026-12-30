@@ -100,6 +100,10 @@ spec:
       rehearse:
         command: ["paylane", "migrate"]
         timeout: 2m
+        smoke:
+          - path: /healthz
+          - path: /receipts
+            contains: receipts
       canary:
         httpPath: /healthz
         duration: 20s

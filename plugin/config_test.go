@@ -27,6 +27,10 @@ func TestAppSpecParses(t *testing.T) {
 	if got := strings.Join(s.Rehearse.Command, " "); got != "notes migrate --check" || s.Rehearse.timeout() != 2*time.Minute {
 		t.Fatalf("rehearse = %q, %s", got, s.Rehearse.timeout())
 	}
+	if sm := s.Rehearse.Smoke; len(sm) != 2 || sm[0] != (SmokeCheck{Path: "/healthz"}) ||
+		sm[1] != (SmokeCheck{Method: "POST", Path: "/notes?text=hi", Status: 201, Contains: "created"}) {
+		t.Fatalf("rehearse.smoke = %+v", sm)
+	}
 	c := s.Canary
 	if c.HTTPPath != "/healthz" || c.duration() != 30*time.Second || c.interval() != 3*time.Second || c.MaxMemoryMiB != 400 {
 		t.Fatalf("canary = %+v", c)
@@ -40,6 +44,9 @@ func TestAppSpecDefaults(t *testing.T) {
 	}
 	if s.cpus() != 1 || s.memoryBytes() != 512<<20 || s.Canary.duration() != time.Minute || s.Canary.interval() != 5*time.Second || s.Rehearse.timeout() != 5*time.Minute || s.Data.sizeBytes() != 1024<<20 || s.keepPoints() != 3 {
 		t.Fatal("defaults not applied")
+	}
+	if c := (SmokeCheck{Path: "/"}); c.method() != "GET" || c.status() != 200 {
+		t.Fatalf("smoke defaults = %s %d", c.method(), c.status())
 	}
 }
 
@@ -59,6 +66,9 @@ func TestAppSpecValidate(t *testing.T) {
 		"root mount":        {AppSpec{Name: "a", Image: "x", Port: 1, Data: &DataSpec{MountAt: "/"}}, "other than /"},
 		"empty command":     {AppSpec{Name: "a", Image: "x", Port: 1, Data: &DataSpec{MountAt: "/d"}, Rehearse: &RehearseSpec{Command: []string{""}}}, "rehearse.command"},
 		"negative timeout":  {AppSpec{Name: "a", Image: "x", Port: 1, Data: &DataSpec{MountAt: "/d"}, Rehearse: &RehearseSpec{Command: []string{"true"}, Timeout: unit.Duration(-time.Second)}}, "rehearse.timeout"},
+		"smoke, no slash":   {AppSpec{Name: "a", Image: "x", Port: 1, Data: &DataSpec{MountAt: "/d"}, Rehearse: &RehearseSpec{Command: []string{"true"}, Smoke: []SmokeCheck{{Path: "/"}, {Path: "receipts"}}}}, "rehearse.smoke[1].path must start with /"},
+		"smoke, bad method": {AppSpec{Name: "a", Image: "x", Port: 1, Data: &DataSpec{MountAt: "/d"}, Rehearse: &RehearseSpec{Command: []string{"true"}, Smoke: []SmokeCheck{{Method: "get", Path: "/"}}}}, "rehearse.smoke[0].method"},
+		"smoke, bad status": {AppSpec{Name: "a", Image: "x", Port: 1, Data: &DataSpec{MountAt: "/d"}, Rehearse: &RehearseSpec{Command: []string{"true"}, Smoke: []SmokeCheck{{Path: "/", Status: 2000}}}}, "rehearse.smoke[0].status must be 100-599"},
 		"negative interval": {AppSpec{Name: "a", Image: "x", Port: 1, Canary: &CanarySpec{HTTPPath: "/h", Interval: unit.Duration(-5 * time.Second)}}, "must not be negative"},
 	} {
 		t.Run(name, func(t *testing.T) {

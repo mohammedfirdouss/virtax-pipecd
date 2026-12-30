@@ -9,6 +9,9 @@
 //	v2    schema 2 (amounts in cents); the migration cannot read imported rows
 //	v2.1  the migration reads them, but the server leaks memory
 //	v2.2  the migration reads them and nothing leaks
+//	v2.3  the same as v2.2
+//	v2.4  the migration passes, but /receipts fails on the imported
+//	      1.050,00 EUR row: its amount does not fit the receipt column
 package main
 
 import (
@@ -32,6 +35,7 @@ var (
 	schema       = "1"
 	readsImports = "true" // the migration understands rows imported in the old format
 	leakMiB      = "0"    // MiB the server keeps every second and never frees
+	receiptWidth = "0"    // characters an amount may take on /receipts; 0 means any
 )
 
 func main() {
@@ -174,6 +178,16 @@ func serve(dir, addr string) {
 	http.HandleFunc("/healthz", func(w http.ResponseWriter, _ *http.Request) {
 		fmt.Fprintf(w, "ok %s\n", version)
 	})
+	http.HandleFunc("/receipts", func(w http.ResponseWriter, _ *http.Request) {
+		mu.Lock()
+		defer mu.Unlock()
+		out, err := receipts(dir)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		fmt.Fprint(w, out)
+	})
 	http.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		mu.Lock()
 		defer mu.Unlock()
@@ -201,6 +215,42 @@ func serve(dir, addr string) {
 	})
 	log.Printf("paylane %s serving on %s, ledger %s", version, addr, dir)
 	log.Fatal(http.ListenAndServe(addr, nil))
+}
+
+// receipts lists every payment with its amount in euros.
+func receipts(dir string) (string, error) {
+	b, err := os.ReadFile(ledgerFile(dir))
+	if err != nil {
+		return "", err
+	}
+	stored := readSchema(dir)
+	width, _ := strconv.Atoi(receiptWidth)
+	var out strings.Builder
+	fmt.Fprintf(&out, "PayLane %s receipts\n", version)
+	n := 0
+	for _, line := range strings.Split(string(b), "\n") {
+		id, amount, ok := strings.Cut(line, "\t")
+		if !ok {
+			continue
+		}
+		var cents int64
+		if stored == "2" {
+			cents, err = strconv.ParseInt(amount, 10, 64)
+		} else {
+			cents, err = toCents(amount)
+		}
+		if err != nil {
+			return "", fmt.Errorf("row %s: %w", id, err)
+		}
+		euros := fmt.Sprintf("%d.%02d", cents/100, cents%100)
+		if width > 0 && len(euros) > width {
+			return "", fmt.Errorf("row %s: amount %s does not fit the %d-character receipt column", id, euros, width)
+		}
+		fmt.Fprintf(&out, "%s\t%s EUR\n", id, euros)
+		n++
+	}
+	fmt.Fprintf(&out, "%d receipts\n", n)
+	return out.String(), nil
 }
 
 // leak keeps mib MiB every second, touching every page so the guest counts it.

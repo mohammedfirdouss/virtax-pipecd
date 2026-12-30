@@ -23,6 +23,12 @@ spec:
       rehearse:
         command: ["notes", "migrate", "--check"]
         timeout: 2m
+        smoke:
+          - path: /healthz
+          - method: POST
+            path: /notes?text=hi
+            status: 201
+            contains: created
       canary:
         httpPath: /healthz
         duration: 30s

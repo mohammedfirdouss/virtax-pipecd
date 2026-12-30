@@ -36,6 +36,9 @@ import (
 
 const realApp = "paylane-it"
 
+// realSmoke is what the dress rehearsal asks every PayLane release.
+var realSmoke = []SmokeCheck{{Path: "/healthz", Contains: "ok"}, {Path: "/receipts", Contains: "receipts"}}
+
 type realEnv struct {
 	t      *testing.T
 	vx     *virtax.Client
@@ -50,7 +53,7 @@ func (e *realEnv) spec(tag string) *AppSpec {
 	return &AppSpec{
 		Name: realApp, Image: e.image + ":" + tag, Port: 8080, MemoryMiB: 512,
 		Data:     &DataSpec{MountAt: "/var/lib/paylane", SizeMiB: 64},
-		Rehearse: &RehearseSpec{Command: []string{"paylane", "migrate"}, Timeout: unit.Duration(time.Minute)},
+		Rehearse: &RehearseSpec{Command: []string{"paylane", "migrate"}, Timeout: unit.Duration(time.Minute), Smoke: realSmoke},
 		Canary: &CanarySpec{
 			HTTPPath: "/healthz", MaxMemoryMiB: 200,
 			Duration: unit.Duration(20 * time.Second), Interval: unit.Duration(2 * time.Second),
@@ -266,6 +269,21 @@ func TestReal(t *testing.T) {
 	}
 	t.Logf("restored v1 from the point in %s (stage time); it answers %q", took.Round(time.Millisecond), got)
 	e.machines()
+
+	// (f) v2.4's migration passes, but its /receipts fails on the imported
+	// row of the live ledger: the dress rehearsal catches it, and live is
+	// untouched.
+	d5 := e.deployment("dep-5-v2.4", "v2.4")
+	if _, err := e.stage(d5, StageRehearse); err == nil || !strings.Contains(err.Error(), "GET /receipts answered 500") {
+		t.Fatalf("rehearse of v2.4: err = %v, want GET /receipts answered 500", err)
+	}
+	if !d5.log.(*testLog).has("migrated 6 rows") || !d5.log.(*testLog).has("does not fit the 6-character receipt column") {
+		t.Fatal("the migration's output or the failing answer is not in the stage log")
+	}
+	e.assertNoLeftovers(purposeRehearse)
+	if got := e.mainTarget(d5); got != restored {
+		t.Fatalf("main port moved to %s", got)
+	}
 }
 
 // cleanup removes everything of the app: machines, disks, points, networks

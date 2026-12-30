@@ -6,7 +6,7 @@ Releases apps that run as virtax microVMs. Before the new version gets traffic, 
 
 | Stage | What it does |
 | - | - |
-| `VIRTAX_REHEARSE` | Captures a point of the live machine and copies the point's data disk (not its boot disk). Makes a boot disk from the new version's `image` and starts a machine from it on a new network of its own, whose net device lets nothing out (`egress: none`), with the copied data disk mounted at `data.mountAt`. The machine idles (`sleep`) instead of serving. Runs `rehearse.command` in it with `Inside/Exec`; the output goes to the stage log, and the stage fails if the command fails. Removes the machine, its disks, the point and the network either way. The live machine is only captured, never changed. |
+| `VIRTAX_REHEARSE` | Captures a point of the live machine and copies the point's data disk (not its boot disk). Makes a boot disk from the new version's `image` and starts a machine from it on a new network of its own, whose net device lets nothing out (`egress: none`), with the copied data disk mounted at `data.mountAt`. The machine idles (`sleep`) instead of serving. Runs `rehearse.command` in it with `Inside/Exec`; the output goes to the stage log, and the stage fails if the command fails. With `rehearse.smoke`, it then runs a dress rehearsal on the migrated copy (below). Removes the machines, their disks, the point and the network either way. The live machine is only captured, never changed. |
 | `VIRTAX_POINT` | Captures a point of the live machine and records its id in the deployment's plugin metadata (`virtax-point`). The point is labelled `pipecd-version` with the image tag the live machine runs. |
 | `VIRTAX_CANARY` | Makes the new version's machine (a boot disk from `image`, plus a copy of the live machine's data disk at `data.mountAt`; an empty `data.sizeMiB` disk on the first deployment), routes the canary public port to it, and checks it every `interval` for `duration`. The checks are an HTTP GET of `httpPath` on the app's port, `command` run inside the machine, and memory used from `/proc/meminfo` against `maxMemoryMiB`. |
 | `VIRTAX_PROMOTE` | Routes the main public port to the new machine (one `Port/Point` call), removes the old machine, releases the canary port, and keeps only the newest `keepPoints` rollback points, this deployment's included. With no canary stage, it makes the new machine itself. |
@@ -14,6 +14,8 @@ Releases apps that run as virtax microVMs. Before the new version gets traffic, 
 | `VIRTAX_ROLLBACK` | If the new version never took the main port, the old machine still serves, so this stage only removes the new machine. Otherwise it starts a machine from the recorded point, routes the main port to it, removes the new machine, and logs how long the restore and route took. It releases the canary port either way. |
 
 Quick sync runs `VIRTAX_POINT`, `VIRTAX_PROMOTE`, and `VIRTAX_ROLLBACK` when auto rollback is on.
+
+**Dress rehearsal.** With `rehearse.smoke` set, a passing command is followed by the new version serving the data it just migrated. virtax cannot restart a machine with other args, so the stage runs `sync` in the idle machine, stops and removes it (which leaves its disks), and creates a second machine from a fresh boot disk of `image`, with the app's `args`, the migrated data disk and the same sealed network. It then sends each request in `rehearse.smoke`, in order, to the app's `port` over `Inside/Tunnel`. The first request is retried until the app answers at all, since it is still starting. Each answer must have `status` (default 200) and, if set, contain `contains`; the stage fails at the first answer that does not, and logs the request, the status and the start of the body. The requests are bounded by `rehearse.timeout`, separately from the command. A copy of production data is the target, so requests that write (`POST`, `DELETE`) change only the copy.
 
 **No weighted canary.** A virtax public port routes to exactly one machine, so traffic cannot be split by weight. The canary gets its own public port (labelled `pipecd-port=canary`) next to the main one (`pipecd-port=main`).
 
@@ -100,6 +102,13 @@ spec:
       rehearse:
         command: ["notes", "migrate"]  # the new version, on a copy of live data
         timeout: 2m
+        smoke:                         # then the new version serving that copy
+          - path: /healthz             # method GET, status 200 by default
+          - path: /notes
+            contains: "notes"          # the body must contain this
+          - method: POST
+            path: /notes?text=hello
+            status: 201
       canary:
         httpPath: /healthz
         duration: 1m
@@ -118,4 +127,4 @@ go test ./plugin/
 
 The tests run every stage against an in-memory virtax served over gRPC, through the generated clients.
 
-`plugin/real_test.go` runs the demo's v1, v2, v2.1 and v2.2 releases against a real cluster (build tag `integration`; see the file for the variables). `docs/evidence/integration-run.log` is one run.
+`plugin/real_test.go` runs the demo's v1, v2, v2.1, v2.2 and v2.4 releases against a real cluster (build tag `integration`; see the file for the variables). `docs/evidence/integration-run.log` is one run.

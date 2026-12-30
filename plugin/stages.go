@@ -5,6 +5,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
+	"net/http"
 	"slices"
 	"strconv"
 	"strings"
@@ -20,8 +22,10 @@ import (
 
 // rehearse boots the new version's image in a machine of its own, with a
 // copy of the live machine's data disk, on a fresh network that lets nothing
-// out, and runs the rehearse command there. The live machine is only
-// captured, never changed. Everything the stage made is removed after.
+// out, and runs the rehearse command there. With rehearse.smoke it then
+// serves the new version on that migrated copy and checks it over HTTP. The
+// live machine is only captured, never changed. Everything the stage made is
+// removed after.
 func (r *run) rehearse(ctx context.Context) error {
 	spec := r.spec.Rehearse
 	if spec == nil {
@@ -100,8 +104,98 @@ func (r *run) rehearse(ctx context.Context) error {
 	if !res.ok() {
 		return fmt.Errorf("rehearsal failed: %s", res)
 	}
-	r.log.Successf("Rehearsal of %s passed against a copy of live data (%s)", r.spec.Image, res)
+	if len(spec.Smoke) == 0 {
+		r.log.Successf("Rehearsal of %s passed against a copy of live data (%s)", r.spec.Image, res)
+		return nil
+	}
+	r.log.Infof("The rehearse command passed (%s)", res)
+	return r.dressRehearse(ctx, m.GetId(), name, labels, network, data)
+}
+
+// dressRehearse starts the new version serving on the copy the rehearse
+// command just migrated, still on the sealed network, and sends it
+// rehearse.smoke. virtax cannot restart a machine with other args, so the
+// idle machine is removed, which leaves its disks, and a second machine
+// starts from a fresh boot disk with the migrated data disk.
+func (r *run) dressRehearse(ctx context.Context, idle, name string, labels map[string]string, network string, data []*vxmachinepb.Device) error {
+	spec := r.spec.Rehearse
+	// The idle machine is stopped with KILL, so what the command wrote is
+	// flushed first or it could be lost from the data disk.
+	if res, err := r.exec(ctx, idle, []string{"sync"}); err != nil || !res.ok() {
+		return fmt.Errorf("flush the migrated data in %s: %v %s", idle, err, res)
+	}
+	if _, err := r.vx.Machine.Stop(ctx, &machinepb.StopRequest{Machine: idle}); err != nil {
+		return fmt.Errorf("stop %s: %w", idle, err)
+	}
+	if err := r.waitPhase(ctx, idle, vxmachinepb.Phase_PHASE_STOPPED); err != nil {
+		return err
+	}
+	// The old boot disk stays labelled and goes with the rest at the end.
+	if _, err := r.vx.Machine.Remove(ctx, &machinepb.RemoveRequest{Machine: idle}); err != nil {
+		return fmt.Errorf("remove %s: %w", idle, err)
+	}
+	m, err := r.createFromImage(ctx, name+"-serve", labels, &vxmachinepb.Run{Args: r.spec.Args},
+		append([]*vxmachinepb.Device{netDevice(network, noEgress())}, data...))
+	if err != nil {
+		return err
+	}
+	if err := r.waitPhase(ctx, m.GetId(), vxmachinepb.Phase_PHASE_RUNNING); err != nil {
+		return err
+	}
+	r.log.Infof("Started %s serving the new version on the migrated copy, on the sealed network (egress: none)", m.GetId())
+
+	ctx, cancel := context.WithTimeout(ctx, spec.timeout())
+	defer cancel()
+	for i, c := range spec.Smoke {
+		resp, body, err := r.smokeRequest(ctx, m.GetId(), c, i == 0)
+		if err != nil {
+			return fmt.Errorf("dress rehearsal failed: %s %s: %w", c.method(), c.Path, err)
+		}
+		if resp.StatusCode != c.status() {
+			r.log.Errorf("%s %s answered %s: %s", c.method(), c.Path, resp.Status, excerpt(body))
+			return fmt.Errorf("dress rehearsal failed: %s %s answered %s, want %d", c.method(), c.Path, resp.Status, c.status())
+		}
+		if c.Contains != "" && !strings.Contains(body, c.Contains) {
+			r.log.Errorf("%s %s answered %s: %s", c.method(), c.Path, resp.Status, excerpt(body))
+			return fmt.Errorf("dress rehearsal failed: %s %s answered without %q in the body", c.method(), c.Path, c.Contains)
+		}
+		r.log.Infof("%s %s: %s", c.method(), c.Path, resp.Status)
+	}
+	r.log.Successf("Dress rehearsal of %s passed: the migration and %d requests against a copy of live data", r.spec.Image, len(spec.Smoke))
 	return nil
+}
+
+// smokeRequest sends c to the app and reads the answer. When first is set,
+// it retries until the app answers at all, since the app is still starting.
+func (r *run) smokeRequest(ctx context.Context, machine string, c SmokeCheck, first bool) (*http.Response, string, error) {
+	for {
+		resp, err := r.httpRequest(ctx, machine, c.method(), c.Path)
+		if err == nil {
+			defer resp.Body.Close()
+			b, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+			return resp, string(b), err
+		}
+		if !first {
+			return nil, "", err
+		}
+		if m, gerr := r.vx.Machine.Get(ctx, &machinepb.GetRequest{Machine: machine}); gerr == nil && m.GetPhase() != vxmachinepb.Phase_PHASE_RUNNING {
+			return nil, "", fmt.Errorf("the new version stopped (%s) before it answered: %w", m.GetPhase(), err)
+		}
+		select {
+		case <-ctx.Done():
+			return nil, "", fmt.Errorf("the app did not answer: %w (last try: %v)", ctx.Err(), err)
+		case <-time.After(pollInterval):
+		}
+	}
+}
+
+// excerpt is the start of an answer's body, for the stage log.
+func excerpt(body string) string {
+	body = strings.TrimSpace(body)
+	if len(body) > 200 {
+		return body[:200] + "..."
+	}
+	return body
 }
 
 // waitMounted waits until the guest has mounted a disk at path.
