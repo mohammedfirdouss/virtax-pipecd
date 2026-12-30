@@ -1,0 +1,26 @@
+apiVersion: pipecd.dev/v1beta1
+kind: Application
+spec:
+  name: notes
+  pipeline:
+    stages:
+      - name: VIRTAX_REHEARSE
+      - name: VIRTAX_POINT
+      - name: VIRTAX_CANARY
+      - name: VIRTAX_PROMOTE
+  plugins:
+    virtax:
+      name: notes
+      image: ghcr.io/example/notes:v2
+      port: 8080
+      cpus: 2
+      memoryMiB: 1024
+      args: ["notes", "serve"]
+      rehearse:
+        command: ["notes", "migrate", "--check"]
+        timeout: 2m
+      canary:
+        httpPath: /healthz
+        duration: 30s
+        interval: 3s
+        maxMemoryMiB: 400
