@@ -77,3 +77,27 @@ func TestPointOfUnlabelledLiveUsesRunningVersion(t *testing.T) {
 		t.Fatalf("point version %q, want v1", got)
 	}
 }
+
+// A failed release also captures a point. Repeats of one version must not push
+// out earlier versions: keepPoints counts versions, not points.
+func TestFailedReleasesDoNotPushOutEarlierVersions(t *testing.T) {
+	e := newEnv(t)
+	e.seedLive(t) // v1
+	e.release(t, "dep-0002-abcdef", "ghcr.io/example/notes:v2")
+	for i, dep := range []string{"dep-0003-abcdef", "dep-0004-abcdef"} {
+		spec := *e.run.spec
+		spec.Image = "ghcr.io/example/notes:v3"
+		e.run.spec, e.run.deployment = &spec, dep
+		e.meta.m = map[string]string{}
+		if err := e.step(t, StagePoint); err != nil {
+			t.Fatalf("point of failed attempt %d: %v", i, err)
+		}
+		if err := e.step(t, StageRollback); err != nil {
+			t.Fatalf("rollback of failed attempt %d: %v", i, err)
+		}
+	}
+	e.release(t, "dep-0005-abcdef", "ghcr.io/example/notes:v3")
+	if got, want := e.keptPoints(t), []string{"v2", "v1"}; !slices.Equal(got, want) {
+		t.Fatalf("kept points of %v, want %v", got, want)
+	}
+}

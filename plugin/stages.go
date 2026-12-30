@@ -520,22 +520,34 @@ func (r *run) rollbackPoints(ctx context.Context) ([]*vxmachinepb.Point, error) 
 	return ps, nil
 }
 
-// pruneRollbackPoints keeps the newest keepPoints rollback points, this
-// deployment's always among them so it can still be rolled back, and removes
-// the rest.
+// pruneRollbackPoints keeps the newest rollback point of each of the newest
+// keepPoints versions, this deployment's point always among them so it can
+// still be rolled back, and removes the rest. Failed releases also capture a
+// point, so counting points instead of versions would let repeats of one
+// version push out the earlier versions that VIRTAX_RESTORE should reach.
 func (r *run) pruneRollbackPoints(ctx context.Context) error {
 	ps, err := r.rollbackPoints(ctx)
 	if err != nil {
 		return err
 	}
 	keep := r.spec.keepPoints()
+	seen := map[string]bool{}
 	var errs []error
-	for _, p := range ps[min(keep, len(ps)):] {
+	for i, p := range ps {
+		v := p.GetLabels()[labelVersion]
+		own := i == 0 && p.GetLabels()[labelDeployment] == r.deployment
+		if own || (v != "" && !seen[v] && len(seen) < keep) || (v == "" && !seen[p.GetId()] && len(seen) < keep) {
+			if v == "" {
+				v = p.GetId() // an unlabelled point is its own version
+			}
+			seen[v] = true
+			continue
+		}
 		if _, err := r.vx.Point.Remove(ctx, &pointpb.RemoveRequest{Point: p.GetId()}); err != nil && !notFound(err) {
 			errs = append(errs, fmt.Errorf("remove point %s: %w", p.GetId(), err))
 			continue
 		}
-		r.log.Infof("Removed the rollback point %s (version %q, deployment %s): %d are kept",
+		r.log.Infof("Removed the rollback point %s (version %q, deployment %s): the newest point of %d versions is kept",
 			p.GetId(), p.GetLabels()[labelVersion], p.GetLabels()[labelDeployment], keep)
 	}
 	return errors.Join(errs...)
