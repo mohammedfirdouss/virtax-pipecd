@@ -1,0 +1,26 @@
+$ vx machine list
+ID                        NAME              KIND  PHASE    CPUS  MEMORY   WORKER
+mch_efdba3ecca222a911ff8  paylane-607aa413  oci   running  1     512 MiB  worker-0
+$ vx point list
+ID                        NAME                     MACHINE                   KIND  READY
+pnt_148cab2d0e6839b6be79  paylane-before-a66f1a59  mch_b341bafbedd22445da86  oci   yes
+pnt_3c52c8baff8eb880b473  paylane-before-87526995  mch_b341bafbedd22445da86  oci   yes
+pnt_4dc2d34bfba7a901c40d  paylane-before-607aa413  mch_24cec21dff5e4118d945  oci   yes
+$ vx disk list
+ID                        NAME                   SIZE    STATE   IMAGE
+dsk_531168d00d90e05858f2                         10 GiB  frozen  10.33.143.191:5000/paylane:v2.3
+dsk_834ed08f8d5397253d97                         64 MiB  frozen
+dsk_68e295960d563c66c0e1                         10 GiB  frozen  10.33.143.191:5000/paylane:v2.3
+dsk_26eb661edcc0fc71964d                         64 MiB  frozen
+dsk_db6781c6c5ead762a7c2                         10 GiB  frozen  10.33.143.191:5000/paylane:v2.2
+dsk_cb4b074196736d66da05                         64 MiB  frozen
+dsk_23dc0efc9a99c0362334  paylane-607aa413-data  64 MiB  ready
+dsk_11bf302bc98fd3eedfbf  paylane-607aa413-boot  10 GiB  ready   10.33.143.191:5000/paylane:v2.2
+$ vx port list
+ID                        NAME          ADDRESS                  TO                                  FROM
+prt_a7e6a9c25c7a6c08626b  paylane-main  10.33.143.191:31828/tcp  mch_efdba3ecca222a911ff8:eth0:8080  everyone
+$ vx network list
+ID                        NAME     CONNECTED  LEARNED
+net_b0d433f8ca0f2d3066b7  paylane
+$ vx machine exec mch_efdba3ecca222a911ff8 -- wget -qO- 127.0.0.1:8080/
+PayLane v2.2, ledger schema 2, 6 payments

@@ -19,8 +19,9 @@ Each scenario was one git commit to the app repo (changing `image:`), deployed b
 | Rollback restore (scenario e) | **272 ms** | The plugin's `VIRTAX_ROLLBACK` stage times itself with Go's monotonic clock in piped's plugin process: from the stage starting, through finding the live machine, reading the recorded point, copying the point's disks, creating the machine from the point and waiting until virtax reports it running (205 ms), to routing the main port to it (2 ms). Logged in the stage log. |
 | Canary memory at failure (scenario c) | **228 MiB** (limit 200) | Read from `/proc/meminfo` inside the canary machine over `Inside/Exec`, every 2 s; v2.1 leaks 16 MiB/s. Check 7 failed. |
 | Rehearsal, PipeCD run | 14 s (10 s of it stopping the machine) | Stage log timestamps. `sleep` ignored TERM, so each stop waited out virtax's 10 s grace. |
-| Rehearsal, after the KILL fix | **2.1–3.9 s** (v2 fail 3.9 s, v2.1 pass 3.6 s, v2.2 pass 2.1 s) | `TestReal` on the same cluster, latest run (after commit `ff079eb` and the review fixes): [integration-run.log](evidence/integration-run.log). |
+| Rehearsal, after the KILL fix | **2.1–3.9 s** (v2 fail 3.9 s, v2.1 pass 3.6 s, v2.2 pass 2.1 s) | `TestReal` on the same cluster, run after commit `ff079eb` and the review fixes, before the dress rehearsal: [integration-run-before-dress.log](evidence/integration-run-before-dress.log). |
 | Rollback, `TestReal` | 401 ms stage time | Same run; includes removing the new machine. |
+| Rehearsal with the dress rehearsal, `TestReal` | 5.6–5.7 s (v2.1 5.7 s, v2.2 5.6 s; v2.4 failed at `/receipts` in 5.7 s) | `TestReal` at `a1cda15`, with `rehearse.smoke` on `/healthz` and `/receipts`: [integration-run.log](evidence/integration-run.log). |
 
 ## Scenarios through PipeCD
 
@@ -102,6 +103,101 @@ The restored machine answered `PayLane v2.2, ledger schema 2, 6 payments`.
 - ![deployments](evidence/screenshots/pipecd-deployments.png) The five deployments.
 - ![tests](evidence/screenshots/go-test.png) `go test ./...` passing.
 
+## Second run: dress rehearsal, error-rate canary and restore
+
+Run on 30 Dec 2026, 15:21–15:35 UTC, on the same cluster and PipeCD, with the plugin built from `feat/live-demo` at `a1cda15` and the PayLane images rebuilt (v2.4 and v2.5 added). Stage log times below are UTC; the screenshots show the same times in CET.
+
+The app config gained three settings (the same ones [`scripts/pipecd/pipecd-up.sh`](../scripts/pipecd/pipecd-up.sh) now writes):
+
+```yaml
+      keepPoints: 3
+      rehearse:
+        smoke:
+          - path: /healthz
+          - path: /receipts
+            contains: receipts
+      canary:
+        errorRate:
+          max: 0.05
+          probePath: /
+```
+
+Full stage logs, from `pipectl deployment logs`: [pipecd-stage-logs-2.txt](evidence/pipecd-stage-logs-2.txt). `vx machine list` on every change, recorded every 0.5 s: [vx-machine-lists-2.txt](evidence/vx-machine-lists-2.txt). State at the end: [vx-final-state-2.txt](evidence/vx-final-state-2.txt).
+
+Before it, a v2 deployment (753022b3) started from the README's "Try it live" steps was waiting for approval with v2 holding the main port. It was cancelled with rollback in the UI, which restored v2.2 from its point in 277 ms (old plugin). v2 had passed its rehearsal because the live ledger was already at schema 2, so its migration had nothing to do.
+
+### (f) v2.3 released, then v2.4: the dress rehearsal fails, live is untouched
+
+v2.3 went through every stage with the new settings (dress rehearsal 2 requests, canary error rate 0.00% over 110 requests) and was approved (deployment 0730ddea). `VIRTAX_POINT` labelled its point with the version it captured: `Captured point pnt_1d51d047c5411b6e0ba4 of mch_5de17b30ab6b2e702679 (version "v2.2") for rollback`.
+
+v2.4's migration has nothing wrong with it, so a rehearsal that only runs the migration passes it. The dress rehearsal then started v2.4 serving the migrated copy on the sealed network:
+
+```
+15:26:18 Running "paylane migrate" in the new version
+15:26:18 paylane v2.4: ledger at /var/lib/paylane is schema "2", this version wants 2
+         nothing to migrate
+15:26:18 The rehearse command passed (exit code 0)
+15:26:21 Started mch_5e66bb2c4c5a8818e8f7 serving the new version on the migrated copy, on the sealed network (egress: none)
+15:26:21 GET /healthz: 200 OK
+15:26:21 GET /receipts answered 500 Internal Server Error: row p5: amount 1050.00 does not fit the 6-character receipt column
+15:26:21 Removed the rehearsal machine, its disks, the point and the network
+15:26:21 VIRTAX_REHEARSE failed: dress rehearsal failed: GET /receipts answered 500 Internal Server Error, want 200
+VIRTAX_ROLLBACK
+15:26:24 The main port still routes to "mch_b341bafbedd22445da86": the new version never served it
+```
+
+The whole stage took 6 s. Afterwards v2.3 answered `PayLane v2.3, ledger schema 2, 6 payments`, and `vx disk list`, `vx point list` and `vx network list` showed nothing of the rehearsal. The machine list shows the idle machine (`paylane-rehearse-aeee83c4`) replaced by the serving one (`paylane-rehearse-aeee83c4-serve`), then both gone.
+
+- ![f](evidence/screenshots/f-v2.4-dress-rehearsal-failed.png) Deployment aeee83c4: the dress rehearsal failing on `/receipts`.
+- ![f rollback](evidence/screenshots/f-v2.4-rollback.png) The rollback stage: the main port never moved.
+
+### (g) v2.5: the error-rate canary fails
+
+v2.5 answers 500 to every 5th counted request. Its dress rehearsal passed (one request to each path), and `VIRTAX_POINT` captured v2.3. The canary then probed it and read its counters:
+
+```
+15:28:32 Canary port 10.33.143.191:31801 routes to mch_9f4e8252414a56cc6420
+15:28:32 Error rate: counting http_requests_total and http_errors_total from /metrics (now 0 and 0)
+15:28:32 Memory 34 MiB of at most 200 MiB
+15:28:32 Sent 10 probe requests to /: 8 2xx, 2 5xx
+15:28:32 Error rate: 2 of 10 requests failed; waiting for 20 requests
+15:28:34 Memory 34 MiB of at most 200 MiB
+15:28:34 Sent 10 probe requests to /: 8 2xx, 2 5xx
+15:28:34 VIRTAX_CANARY failed: check 2: error rate 20.00% (4 of 20 requests failed) is over the 5.00% limit
+VIRTAX_ROLLBACK
+15:28:39 The main port still routes to "mch_b341bafbedd22445da86": the new version never served it
+15:28:39 Released the canary port 10.33.143.191:31801
+15:28:39 Removed the new machine mch_9f4e8252414a56cc6420
+```
+
+Memory stayed at 34 MiB, so only the error rate stopped v2.5. The canary failed 2 s after its port was routed, at the first check with the 20 requests `minRequests` asks for.
+
+- ![g](evidence/screenshots/g-v2.5-error-rate-failed.png) Deployment a66f1a59: the canary failing on the error rate.
+- ![g rehearse](evidence/screenshots/g-v2.5-dress-rehearsal-passed.png) Its dress rehearsal passing.
+- ![g rollback](evidence/screenshots/g-v2.5-rollback.png) The rollback: v2.3 kept serving.
+
+### (h) Restore v2.2, two releases back
+
+Three rollback points were kept: v2.2 (from 0730ddea), v2.3 (from a66f1a59) and an unlabelled one from 753022b3, made by the plugin before versions were labelled. One commit set `image` to `paylane:v2.2` and the pipeline to `VIRTAX_POINT`, `VIRTAX_RESTORE` (deployment 87526995):
+
+```
+VIRTAX_POINT
+15:31:15 Captured point pnt_3c52c8baff8eb880b473 of mch_b341bafbedd22445da86 (version "v2.3") for rollback
+VIRTAX_RESTORE
+15:31:19 Started mch_24cec21dff5e4118d945 from point pnt_1d51d047c5411b6e0ba4 in 208ms (disk copy, create, until running)
+15:31:19 Routed the main port to it in 2ms
+15:31:19 Restored point pnt_1d51d047c5411b6e0ba4 (version v2.2) as mch_24cec21dff5e4118d945 and routed the main port to it in 272ms
+15:31:19 Main port 10.33.143.191:31828 routes to mch_24cec21dff5e4118d945
+15:31:20 Removed the old machine mch_b341bafbedd22445da86
+15:31:20 Removed the rollback point pnt_fe6f4bfe25638dabaf7f (version "", deployment 753022b3-20a2-4b00-a9c9-e12de818d1ca): 3 are kept
+```
+
+The restored machine carries `pipecd-version: v2.2` and answered `PayLane v2.2, ledger schema 2, 6 payments`. The 272 ms is timed the same way as the rollback in scenario (e). The next commit put the release pipeline back with `image` v2.2; that deployment (607aa413) passed every stage, was approved, and left v2.2 live with three points kept (v2.3, v2.3, v2.2).
+
+- ![h](evidence/screenshots/h-restore.png) Deployment 87526995: `VIRTAX_POINT` then `VIRTAX_RESTORE`, with its timing.
+- ![deployments 2](evidence/screenshots/pipecd-deployments-2.png) The deployments of both runs.
+- ![apps 2](evidence/screenshots/pipecd-applications-2.png) paylane at the end of the second run: running commit a2ff369 (v2.2).
+
 ## The new rehearsal on the real cluster
 
 Checked on the cluster with `vx` and the integration test:
@@ -118,7 +214,7 @@ Also found and fixed on the real cluster:
 - **Copies missed recent writes** (`3ce8bb3`). A point's disks hold only what the guest has written out; a copy of the data disk used without the point's memory missed writes still in the page cache (the first `TestReal` rehearsal saw an empty ledger). The plugin now runs `sync` in the machine before every capture.
 - **Rehearsal took 10 s longer than needed** (`ff079eb`). Stopping the idle `sleep` waited out virtax's grace period; it now stops with KILL (stop time 10.1 s → 0.13 s, measured with `vx machine stop` + `vx machine wait stopped`).
 
-The PipeCD run above used the plugin before `ff079eb`, so its rehearsal logs show the 10 s stop. `TestReal` after it: [integration-run.log](evidence/integration-run.log).
+The PipeCD run above used the plugin before `ff079eb`, so its rehearsal logs show the 10 s stop. `TestReal` after it: [integration-run-before-dress.log](evidence/integration-run-before-dress.log).
 
 ## Notes
 

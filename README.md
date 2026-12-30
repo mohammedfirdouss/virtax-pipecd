@@ -61,7 +61,7 @@ PipeCD deploys it like any other commit, and Git and the PipeCD UI both show the
 
 ## Results on a real cluster
 
-`VIRTAX_REHEARSE`, `VIRTAX_POINT`, `VIRTAX_CANARY`, `VIRTAX_PROMOTE` and `VIRTAX_ROLLBACK` ran through PipeCD on a real virtax 0.1.27 cluster on 30 Dec 2026. `VIRTAX_RESTORE` has not run on a real cluster yet. The demo app was **PayLane**, a small payment ledger that keeps its data on a separate disk ([`demo/paylane`](demo/paylane)).
+All six stages ran through PipeCD on a real virtax 0.1.27 cluster on 30 Dec 2026, including the dress rehearsal (`rehearse.smoke`), the error-rate canary (`canary.errorRate`) and `VIRTAX_RESTORE`. The demo app was **PayLane**, a small payment ledger that keeps its data on a separate disk ([`demo/paylane`](demo/paylane)).
 
 | Release | What happened |
 | --- | --- |
@@ -70,14 +70,20 @@ PipeCD deploys it like any other commit, and Git and the PipeCD UI both show the
 | v2.1 | The rehearsal passed. The canary failed at 228 MiB against a 200 MiB limit. The new machine was removed and v1 kept serving. |
 | v2.2 | The rehearsal, canary and promote all passed, and the release was approved in the PipeCD UI. v2.2 serves the migrated live ledger. |
 | v2.3 | Promoted, then cancelled with rollback. v2.2 was restored from the point and the main port moved back to it in **272 ms**. |
+| v2.4 | The migration passed, then the dress rehearsal started v2.4 serving the migrated copy and `GET /receipts` answered 500 (`row p5: amount 1050.00 does not fit the 6-character receipt column`). The main port never moved, v2.3 kept serving, and the rehearsal machines, disks, point and network were removed. |
+| v2.5 | The dress rehearsal passed. The error-rate canary failed at check 2: `error rate 20.00% (4 of 20 requests failed) is over the 5.00% limit`. The canary was removed and v2.3 kept serving. |
+| Restore to v2.2 | A commit set `image` to v2.2 with the pipeline `VIRTAX_POINT`, `VIRTAX_RESTORE`. v2.2 was started from its kept point (two releases back) and the main port moved to it in **272 ms**. The next commit put the release pipeline back. |
 
 | Measurement | Value |
 | --- | --- |
 | Rollback: restore from point and re-route the main port | **272 ms** (205 ms to start the machine, 2 ms to re-route) |
 | Rehearsal: capture, copy, boot, migrate, clean up | **2.1–3.9 s** (integration test); 14 s in the PipeCD run, before a fix that cut 10 s off stopping the machine |
 | Promote: re-route the main port, remove the old machine | 239 ms (integration test) |
+| Restore an earlier release from a kept point and re-route the main port | **272 ms** (208 ms to start the machine, 2 ms to re-route) |
+| Dress rehearsal: migrate, then start the new version on the copy and send 2 requests | 5.6–5.7 s (integration test); 6 s in the PipeCD run |
+| Error-rate canary: from the canary port routing to the failing check | 2 s (2 checks, 20 probe requests) |
 
-[`docs/evidence.md`](docs/evidence.md) has the method behind each number, every stage log, and 22 screenshots of the PipeCD UI and `vx` output.
+[`docs/evidence.md`](docs/evidence.md) has the method behind each number, every stage log, and 30 screenshots of the PipeCD UI and `vx` output.
 
 ## Quick start
 
@@ -167,10 +173,12 @@ Once the demo is running, each PayLane release shows a different outcome in the 
 
 | Command | What you see in **Deployments** |
 | --- | --- |
-| `demo/release.sh v2` | `VIRTAX_REHEARSE` fails: the migration cannot read the old rows. The main port never moves. |
+| `demo/release.sh v2` | `VIRTAX_REHEARSE` fails: the migration cannot read the old rows. The main port never moves. This needs a live ledger still at schema 1: once v2.1 or later has been promoted, v2's migration has nothing to do and v2 passes. |
 | `demo/release.sh v2.1` | The rehearsal passes. `VIRTAX_CANARY` fails when memory goes over 200 MiB, and the canary is removed. |
 | `demo/release.sh v2.2` | All stages pass. `WAIT_APPROVAL` waits for you to click **Approve**. |
 | `demo/release.sh v2.3`, then **Cancel with Rollback** | `VIRTAX_ROLLBACK` restores v2.2 from its point and logs how long the restore and route took. |
+| `demo/release.sh v2.4` | The migration passes, then the dress rehearsal fails: `GET /receipts` answers 500 on the copy of the live ledger. The main port never moves. |
+| `demo/release.sh v2.5` | The rehearsal passes. `VIRTAX_CANARY` fails when the error rate goes over 5%, and the canary is removed. |
 
 After a host reboot, run `scripts/cluster-setup.sh` again. It restores the firewall rules that let the microVMs serve traffic.
 
@@ -311,7 +319,7 @@ The client is a direct mapping of the RPCs, so the [virtax API reference](https:
 Everything in this repository was written between 29 and 30 December 2026. `git log` shows each step.
 
 - A Go client for the virtax API, with generated code for all 21 control services
-- The five-stage pipedv1 plugin, including the rehearsal on a copy of production data
+- The six-stage pipedv1 plugin, including the rehearsal on a copy of production data
 - Unit tests against an in-memory virtax, plus an integration test against a real cluster
 - The PayLane demo app, setup scripts, and the end-to-end run through PipeCD
 
