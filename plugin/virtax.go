@@ -54,6 +54,7 @@ const (
 	metaPoint     = "virtax-point"
 	metaCandidate = "virtax-candidate"
 	metaLive      = "virtax-live"
+	metaRestored  = "virtax-restored-point"
 )
 
 // Tunables, shortened by the tests.
