@@ -13,3 +13,4 @@ build v1   --build-arg SCHEMA=1
 build v2   --build-arg SCHEMA=2 --build-arg READS_IMPORTS=false
 build v2.1 --build-arg SCHEMA=2 --build-arg LEAK_MIB=16
 build v2.2 --build-arg SCHEMA=2
+build v2.3 --build-arg SCHEMA=2
