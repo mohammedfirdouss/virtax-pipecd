@@ -49,7 +49,8 @@ type realEnv struct {
 func (e *realEnv) spec(tag string) *AppSpec {
 	return &AppSpec{
 		Name: realApp, Image: e.image + ":" + tag, Port: 8080, MemoryMiB: 512,
-		Rehearse: &RehearseSpec{Command: []string{nextMount + "/usr/local/bin/paylane", "migrate"}, Timeout: unit.Duration(time.Minute)},
+		Data:     &DataSpec{MountAt: "/var/lib/paylane", SizeMiB: 64},
+		Rehearse: &RehearseSpec{Command: []string{"paylane", "migrate"}, Timeout: unit.Duration(time.Minute)},
 		Canary: &CanarySpec{
 			HTTPPath: "/healthz", MaxMemoryMiB: 200,
 			Duration: unit.Duration(20 * time.Second), Interval: unit.Duration(2 * time.Second),
@@ -180,6 +181,7 @@ func TestReal(t *testing.T) {
 	defer e.cleanup()
 	e.clientRun = e.deployment("client", "v1")
 	e.clientRun.spec.Args = []string{"sleep", "1000000"}
+	e.clientRun.spec.Data = nil
 	c, err := e.clientRun.candidate(context.Background())
 	if err != nil {
 		t.Fatal(err)
@@ -196,8 +198,8 @@ func TestReal(t *testing.T) {
 	e.post(d1, "/?amount=42.00")
 	t.Logf("v1 serves through the main port: %s", e.get(d1, "/"))
 
-	// (b) v2's migration cannot read imported rows: rehearse fails on the
-	// fork, and live is untouched.
+	// (b) v2's migration cannot read imported rows: rehearse boots v2 on a
+	// copy of live's data disk and fails there, and live is untouched.
 	d2 := e.deployment("dep-2-v2", "v2")
 	if _, err := e.stage(d2, StageRehearse); err == nil || !strings.Contains(err.Error(), "exit code 1") {
 		t.Fatalf("rehearse of v2: err = %v, want exit code 1", err)
@@ -235,6 +237,10 @@ func TestReal(t *testing.T) {
 	}
 	if got := e.get(d4, "/healthz"); got != "ok v2.2" {
 		t.Fatalf("main port answers %q", got)
+	}
+	// v2.2 started on a copy of v1's data disk and migrated it on start.
+	if got := e.get(d4, "/"); !strings.Contains(got, "PayLane v2.2, ledger schema 2, 6 payments") {
+		t.Fatalf("v2.2 did not carry the live ledger: %q", got)
 	}
 	if _, err := vx.Machine.Get(context.Background(), &machinepb.GetRequest{Machine: v1}); !notFound(err) {
 		t.Fatalf("v1 machine still there after promote: %v", err)
