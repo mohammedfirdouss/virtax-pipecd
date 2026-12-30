@@ -34,6 +34,9 @@ const (
 	labelDeployment = "pipecd-deployment"
 	labelPurpose    = "pipecd-purpose" // release, rehearse, restore
 	labelPort       = "pipecd-port"    // main, canary
+	// labelVersion is the image tag a release machine runs, and the tag of the
+	// machine a rollback point was captured from.
+	labelVersion = "pipecd-version"
 
 	purposeRelease  = "release"
 	purposeRehearse = "rehearse"
@@ -72,6 +75,10 @@ type run struct {
 	deployment string
 	meta       metaStore
 	log        sdk.StageLogPersister
+
+	// runningImage is the image in the running deployment's config, if any.
+	// It names the live version when the live machine has no version label.
+	runningImage string
 }
 
 func (r *run) short() string {
@@ -232,6 +239,7 @@ func (r *run) findMachine(ctx context.Context, labels map[string]string) (*vxclu
 // first time it is asked for.
 func (r *run) candidate(ctx context.Context) (*vxclusterpb.Placed, error) {
 	labels := r.deploymentLabels(purposeRelease)
+	labels[labelVersion] = imageTag(r.spec.Image)
 	m, err := r.findMachine(ctx, labels)
 	if err != nil {
 		return nil, err

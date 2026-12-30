@@ -148,6 +148,9 @@ func executeStage(ctx context.Context, targets []*sdk.DeployTarget[DeployTargetC
 		meta:       in.Client,
 		log:        in.Client.LogPersister(),
 	}
+	if running, err := in.Request.RunningDeploymentSource.AppConfig(); err == nil && running.Spec != nil {
+		r.runningImage = running.Spec.Image
+	}
 	return s.exec(r, ctx)
 }
 

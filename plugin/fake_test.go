@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"sync"
 	"testing"
+	"time"
 
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
@@ -14,6 +15,7 @@ import (
 	"google.golang.org/grpc/status"
 	"google.golang.org/grpc/test/bufconn"
 	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/mohammedfirdouss/virtax-pipecd/virtax"
 	vxclusterpb "github.com/mohammedfirdouss/virtax-pipecd/virtax/gen/cluster"
@@ -222,6 +224,8 @@ func (c machineSrv) Capture(_ context.Context, r *machinepb.CaptureRequest) (*vx
 	pt := &vxmachinepb.Point{
 		Id: c.id("pnt"), Of: m.Id, Name: r.GetDescribed().GetName(), Labels: r.GetDescribed().GetLabels().GetLabels(),
 		Shape: proto.Clone(m.Shape).(*vxmachinepb.Shape), Ready: true,
+		// Each point is made a second after the one before, so order by time is exact.
+		Made: timestamppb.New(time.Unix(1_800_000_000+int64(c.n), 0)),
 	}
 	for _, d := range m.GetShape().GetDevices() {
 		if b := d.GetBlock(); b != nil {

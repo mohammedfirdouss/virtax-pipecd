@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -182,7 +183,13 @@ func (r *run) point(ctx context.Context) error {
 		r.log.Info("No live machine yet: nothing to capture. Skipping.")
 		return nil
 	}
-	pt, err := r.capture(ctx, live, r.spec.Name+"-before-"+r.short(), r.deploymentLabels(purposeRollback))
+	labels := r.deploymentLabels(purposeRollback)
+	if v, err := r.versionOf(ctx, live); err != nil {
+		return err
+	} else if v != "" {
+		labels[labelVersion] = v
+	}
+	pt, err := r.capture(ctx, live, r.spec.Name+"-before-"+r.short(), labels)
 	if err != nil {
 		return err
 	}
@@ -192,8 +199,24 @@ func (r *run) point(ctx context.Context) error {
 	if err := r.meta.PutDeploymentPluginMetadata(ctx, metaLive, live); err != nil {
 		return fmt.Errorf("record live machine: %w", err)
 	}
-	r.log.Successf("Captured point %s of %s for rollback", pt.GetId(), live)
+	r.log.Successf("Captured point %s of %s (version %q) for rollback", pt.GetId(), live, labels[labelVersion])
 	return nil
+}
+
+// versionOf is the version machine runs: its version label or, for a machine
+// made before versions were labelled, the image of the running deployment.
+func (r *run) versionOf(ctx context.Context, machine string) (string, error) {
+	m, err := r.vx.Machine.Get(ctx, &machinepb.GetRequest{Machine: machine})
+	if err != nil {
+		return "", fmt.Errorf("get %s: %w", machine, err)
+	}
+	if v := m.GetLabels()[labelVersion]; v != "" {
+		return v, nil
+	}
+	if r.runningImage != "" {
+		return imageTag(r.runningImage), nil
+	}
+	return "", nil
 }
 
 // canary starts the new version behind its own public port and checks it for
@@ -326,7 +349,7 @@ func (r *run) promote(ctx context.Context) error {
 	if err := r.releasePort(ctx, portCanary); err != nil {
 		return err
 	}
-	return r.removeOlderPoints(ctx)
+	return r.pruneRollbackPoints(ctx)
 }
 
 // removeReplaced removes the app's release and restore machines other than keep.
@@ -364,24 +387,44 @@ func (r *run) releasePort(ctx context.Context, role string) error {
 	return nil
 }
 
-// removeOlderPoints removes the rollback points of earlier deployments once
-// this one is promoted. This deployment's point stays, so it can still be
-// rolled back.
-func (r *run) removeOlderPoints(ctx context.Context) error {
+// rollbackPoints is the app's rollback points, this deployment's first, then
+// newest first.
+func (r *run) rollbackPoints(ctx context.Context) ([]*vxmachinepb.Point, error) {
 	a, err := r.vx.Point.List(ctx, &pointpb.ListRequest{Matching: &vxmachinepb.Matching{Labels: r.labels(labelPurpose, purposeRollback)}})
 	if err != nil {
-		return fmt.Errorf("list rollback points: %w", err)
+		return nil, fmt.Errorf("list rollback points: %w", err)
 	}
-	var errs []error
-	for _, p := range a.GetPoints() {
-		if p.GetLabels()[labelDeployment] == r.deployment {
-			continue
+	ps := a.GetPoints()
+	slices.SortStableFunc(ps, func(a, b *vxmachinepb.Point) int {
+		ownA, ownB := a.GetLabels()[labelDeployment] == r.deployment, b.GetLabels()[labelDeployment] == r.deployment
+		if ownA != ownB {
+			if ownA {
+				return -1
+			}
+			return 1
 		}
+		return b.GetMade().AsTime().Compare(a.GetMade().AsTime())
+	})
+	return ps, nil
+}
+
+// pruneRollbackPoints keeps the newest keepPoints rollback points, this
+// deployment's always among them so it can still be rolled back, and removes
+// the rest.
+func (r *run) pruneRollbackPoints(ctx context.Context) error {
+	ps, err := r.rollbackPoints(ctx)
+	if err != nil {
+		return err
+	}
+	keep := r.spec.keepPoints()
+	var errs []error
+	for _, p := range ps[min(keep, len(ps)):] {
 		if _, err := r.vx.Point.Remove(ctx, &pointpb.RemoveRequest{Point: p.GetId()}); err != nil && !notFound(err) {
 			errs = append(errs, fmt.Errorf("remove point %s: %w", p.GetId(), err))
 			continue
 		}
-		r.log.Infof("Removed the rollback point %s of deployment %s", p.GetId(), p.GetLabels()[labelDeployment])
+		r.log.Infof("Removed the rollback point %s (version %q, deployment %s): %d are kept",
+			p.GetId(), p.GetLabels()[labelVersion], p.GetLabels()[labelDeployment], keep)
 	}
 	return errors.Join(errs...)
 }
@@ -412,6 +455,9 @@ func (r *run) rollback(ctx context.Context) error {
 			return err
 		}
 		labels := r.deploymentLabels(purposeRestore)
+		if v := pt.GetLabels()[labelVersion]; v != "" {
+			labels[labelVersion] = v
+		}
 		restored, err := r.findMachine(ctx, labels)
 		if err != nil {
 			return err

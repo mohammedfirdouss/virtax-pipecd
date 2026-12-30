@@ -21,6 +21,9 @@ func TestAppSpecParses(t *testing.T) {
 	if s.cpus() != 2 || s.memoryBytes() != 1024<<20 {
 		t.Fatalf("size = %d cpus, %d bytes", s.cpus(), s.memoryBytes())
 	}
+	if s.keepPoints() != 5 {
+		t.Fatalf("keepPoints = %d", s.keepPoints())
+	}
 	if got := strings.Join(s.Rehearse.Command, " "); got != "notes migrate --check" || s.Rehearse.timeout() != 2*time.Minute {
 		t.Fatalf("rehearse = %q, %s", got, s.Rehearse.timeout())
 	}
@@ -35,7 +38,7 @@ func TestAppSpecDefaults(t *testing.T) {
 	if err := s.Validate(); err != nil {
 		t.Fatal(err)
 	}
-	if s.cpus() != 1 || s.memoryBytes() != 512<<20 || s.Canary.duration() != time.Minute || s.Canary.interval() != 5*time.Second || s.Rehearse.timeout() != 5*time.Minute || s.Data.sizeBytes() != 1024<<20 {
+	if s.cpus() != 1 || s.memoryBytes() != 512<<20 || s.Canary.duration() != time.Minute || s.Canary.interval() != 5*time.Second || s.Rehearse.timeout() != 5*time.Minute || s.Data.sizeBytes() != 1024<<20 || s.keepPoints() != 3 {
 		t.Fatal("defaults not applied")
 	}
 }

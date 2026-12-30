@@ -31,6 +31,9 @@ type AppSpec struct {
 	Rehearse *RehearseSpec `json:"rehearse,omitempty"`
 	// Canary configures VIRTAX_CANARY.
 	Canary *CanarySpec `json:"canary,omitempty"`
+	// KeepPoints is how many rollback points VIRTAX_PROMOTE and VIRTAX_RESTORE
+	// keep, newest first, this deployment's included. Default 3.
+	KeepPoints uint32 `json:"keepPoints,omitempty"`
 }
 
 // DataSpec is where the app's data disk is mounted in every machine.
@@ -114,6 +117,13 @@ func (s *AppSpec) memoryBytes() uint64 {
 		return 512 << 20
 	}
 	return s.MemoryMiB << 20
+}
+
+func (s *AppSpec) keepPoints() int {
+	if s.KeepPoints == 0 {
+		return 3
+	}
+	return int(s.KeepPoints)
 }
 
 func (d *DataSpec) sizeBytes() uint64 {
