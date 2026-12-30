@@ -19,7 +19,7 @@ Each scenario was one git commit to the app repo (changing `image:`), deployed b
 | Rollback restore (scenario e) | **272 ms** | The plugin's `VIRTAX_ROLLBACK` stage times itself with Go's monotonic clock in piped's plugin process: from the stage starting, through finding the live machine, reading the recorded point, copying the point's disks, creating the machine from the point and waiting until virtax reports it running (205 ms), to routing the main port to it (2 ms). Logged in the stage log. |
 | Canary memory at failure (scenario c) | **228 MiB** (limit 200) | Read from `/proc/meminfo` inside the canary machine over `Inside/Exec`, every 2 s; v2.1 leaks 16 MiB/s. Check 7 failed. |
 | Rehearsal, PipeCD run | 14 s (10 s of it stopping the machine) | Stage log timestamps. `sleep` ignored TERM, so each stop waited out virtax's 10 s grace. |
-| Rehearsal, after the KILL fix | **3.7 s** (v2 fail, v2.1 pass) | `TestReal` on the same cluster after commit `ff079eb`: [integration-run.log](evidence/integration-run.log). |
+| Rehearsal, after the KILL fix | **2.1–3.9 s** (v2 fail 3.9 s, v2.1 pass 3.6 s, v2.2 pass 2.1 s) | `TestReal` on the same cluster, latest run (after commit `ff079eb` and the review fixes): [integration-run.log](evidence/integration-run.log). |
 | Rollback, `TestReal` | 401 ms stage time | Same run; includes removing the new machine. |
 
 ## Scenarios through PipeCD

@@ -60,8 +60,8 @@ All five stages ran through PipeCD on a real virtax 0.1.27 cluster on 30 Dec 202
 | Measurement | Value |
 | --- | --- |
 | Rollback: restore from point and re-route the main port | **272 ms** (205 ms to start the machine, 2 ms to re-route) |
-| Rehearsal: capture, copy, boot, migrate, clean up | **2.2–3.8 s** (integration test); 14 s in the PipeCD run, before a fix that cut 10 s off stopping the machine |
-| Promote: re-route the main port, remove the old machine | 231 ms (integration test) |
+| Rehearsal: capture, copy, boot, migrate, clean up | **2.1–3.9 s** (integration test); 14 s in the PipeCD run, before a fix that cut 10 s off stopping the machine |
+| Promote: re-route the main port, remove the old machine | 239 ms (integration test) |
 
 [`docs/evidence.md`](docs/evidence.md) has the method behind each number, every stage log, and 22 screenshots of the PipeCD UI and `vx` output.
 
