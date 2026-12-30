@@ -386,13 +386,18 @@ func (r *run) rollback(ctx context.Context) error {
 			if err != nil {
 				return err
 			}
+			forkStart := time.Now()
 			if restored, err = r.fork(ctx, pt, network, nil, r.spec.Name+"-restore-"+r.short(), labels); err != nil {
 				return err
 			}
+			r.log.Infof("Started %s from point %s in %s (disk copy, create, until running)",
+				restored.GetId(), id, time.Since(forkStart).Round(time.Millisecond))
 		}
+		routeStart := time.Now()
 		if _, err := r.route(ctx, portMain, restored.GetId()); err != nil {
 			return err
 		}
+		r.log.Infof("Routed the main port to it in %s", time.Since(routeStart).Round(time.Millisecond))
 		if err := r.meta.PutDeploymentPluginMetadata(ctx, metaLive, restored.GetId()); err != nil {
 			return fmt.Errorf("record live machine: %w", err)
 		}

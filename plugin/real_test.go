@@ -166,7 +166,6 @@ func TestReal(t *testing.T) {
 	if addr == "" || key == "" || image == "" {
 		t.Skip("set VIRTAX_ADDRESS, VIRTAX_API_KEY and PAYLANE_IMAGE")
 	}
-	pollInterval = 500 * time.Millisecond
 	target := &DeployTargetConfig{
 		Address: addr, Plaintext: true, Network: realApp,
 		RegistryCredential: os.Getenv("VIRTAX_REGISTRY_CREDENTIAL"),

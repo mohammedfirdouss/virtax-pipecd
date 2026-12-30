@@ -53,7 +53,7 @@ const (
 
 // Tunables, shortened by the tests.
 var (
-	pollInterval = time.Second
+	pollInterval = 200 * time.Millisecond
 	readyTimeout = 5 * time.Minute
 )
 
