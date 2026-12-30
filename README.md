@@ -133,7 +133,7 @@ The scripts generate all passwords and keys on the host, and none are stored in 
 
 ### Try it live
 
-Once the demo is running, each PayLane release shows a different outcome. Run these on the host, then open the PipeCD UI:
+Once the demo is running, each PayLane release shows a different outcome in the PipeCD UI.
 
 1. Open a tunnel from your machine to the UI:
 
@@ -143,7 +143,7 @@ Once the demo is running, each PayLane release shows a different outcome. Run th
 
 2. Go to http://localhost:18080. Use project `virtax` and user `admin`. The password is in `~/pipecd-cp/admin-password` on the host.
 
-3. Release a version:
+3. On the host, release a version:
 
    ```sh
    demo/release.sh v2
