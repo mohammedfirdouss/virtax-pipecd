@@ -179,7 +179,10 @@ func TestReal(t *testing.T) {
 	e := &realEnv{t: t, vx: vx, target: target, image: image}
 	e.cleanup()
 	defer e.cleanup()
+	// The client is its own app, so promote's cleanup of replaced release
+	// machines never touches it.
 	e.clientRun = e.deployment("client", "v1")
+	e.clientRun.spec.Name += "-client"
 	e.clientRun.spec.Args = []string{"sleep", "1000000"}
 	e.clientRun.spec.Data = nil
 	c, err := e.clientRun.candidate(context.Background())
@@ -281,6 +284,10 @@ func (e *realEnv) cleanup() {
 	}
 	if err := c.removeLabelled(ctx, c.labels()); err != nil {
 		e.t.Errorf("cleanup: %v", err)
+	}
+	c.spec.Name += "-client"
+	if err := c.removeLabelled(ctx, c.labels()); err != nil {
+		e.t.Errorf("cleanup client: %v", err)
 	}
 }
 
