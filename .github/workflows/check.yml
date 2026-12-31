@@ -1,0 +1,27 @@
+name: check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Build, vet, test
+        run: make check
+      - name: Race test
+        run: go test -race ./plugin
+      - name: Vet the integration test
+        run: go vet -tags integration ./plugin
+      - name: Shellcheck
+        run: shellcheck -S warning demo/*.sh demo/paylane/*.sh scripts/*.sh scripts/pipecd/*.sh
