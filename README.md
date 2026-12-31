@@ -1,5 +1,7 @@
 # virtax-pipecd
 
+[![check](https://github.com/mohammedfirdouss/virtax-pipecd/actions/workflows/check.yml/badge.svg)](https://github.com/mohammedfirdouss/virtax-pipecd/actions/workflows/check.yml)
+
 A [PipeCD](https://github.com/pipe-cd/pipecd) plugin that deploys apps running as [virtax](https://docs.virtax.dev) microVMs. Each release goes through these steps:
 
 1. **Rehearse.** The new version is tested on a copy of production data, on a network with no outbound access.
