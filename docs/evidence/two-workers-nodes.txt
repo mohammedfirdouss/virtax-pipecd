@@ -1,0 +1,173 @@
+
+--- 2027-01-01 09:42:30 UTC  virtax 0.1.30: two workers in virtual machines on one physical host
+NAME       KIND     ARCHITECTURE  ADDRESS        MEMBERSHIP  PLACEMENT  HEALTH  BUILD             RULES
+ctl-0      control  x86-64        192.168.77.10                                 dba406df9d07b3d9  5-16
+ingress-0  ingress  x86-64        192.168.77.11  serving                alive   dba406df9d07b3d9  5-16
+worker-0   worker   x86-64        192.168.77.20  serving     included   alive   dba406df9d07b3d9  5-16
+worker-1   worker   x86-64        192.168.77.21  serving     included   alive   dba406df9d07b3d9  5-16
+│ Waiting for the disk dsk_59144364a6b6a6162fd4…
+The disk dsk_59144364a6b6a6162fd4 is ready.
+│ Waiting for the disk dsk_fc1a156590492f46743f…
+The disk dsk_fc1a156590492f46743f is ready.
+│ Creating machine mch_29db2b9ff39ae8fad925
+│ Creating machine mch_95d491a23ac648f4f281
+
+--- 2027-01-01 09:42:47 UTC  one machine on each worker
+ID                        NAME    KIND  PHASE    CPUS  MEMORY  WORKER
+mch_29db2b9ff39ae8fad925  hand-0  oci   running  1     1 GiB   worker-0
+mch_95d491a23ac648f4f281  hand-1  oci   running  1     1 GiB   worker-1
+
+--- 2027-01-01 09:42:47 UTC  across workers: ping and a 20 MiB download, both ways
+PING 10.64.0.3 (10.64.0.3): 56 data bytes
+64 bytes from 10.64.0.3: seq=0 ttl=64 time=4.658 ms
+64 bytes from 10.64.0.3: seq=1 ttl=64 time=1.387 ms
+64 bytes from 10.64.0.3: seq=2 ttl=64 time=1.243 ms
+
+--- 10.64.0.3 ping statistics ---
+3 packets transmitted, 3 packets received, 0% packet loss
+round-trip min/avg/max = 1.243/2.429/4.658 ms
+PING 10.64.0.2 (10.64.0.2): 56 data bytes
+64 bytes from 10.64.0.2: seq=0 ttl=64 time=1.234 ms
+64 bytes from 10.64.0.2: seq=1 ttl=64 time=1.516 ms
+64 bytes from 10.64.0.2: seq=2 ttl=64 time=1.424 ms
+
+--- 10.64.0.2 ping statistics ---
+3 packets transmitted, 3 packets received, 0% packet loss
+round-trip min/avg/max = 1.234/1.391/1.516 ms
+hello from hand-1
+real	0m 0.37s
+user	0m 0.00s
+sys	0m 0.13s
+20971520
+hello from hand-0
+real	0m 0.40s
+user	0m 0.01s
+sys	0m 0.16s
+20971520
+
+--- 2027-01-01 09:42:52 UTC  public port to the machine on worker-1
+ID                        NAME     ADDRESS                  TO                                  FROM
+prt_379fd0bca57a659594a3  tw-hand  192.168.77.10:30759/tcp  mch_95d491a23ac648f4f281:eth0:8080  everyone
+
+--- 2027-01-01 09:42:52 UTC  capture mch_29db2b9ff39ae8fad925, start it on worker-1
+15.42 12.48
+│ Waiting for the point pnt_b797cb402e5ea9fbd380…
+The point pnt_b797cb402e5ea9fbd380 is ready.
+│ Waiting for the disk dsk_a754dbbca25fa6ba9a13…
+The disk dsk_a754dbbca25fa6ba9a13 is ready.
+│ Creating machine mch_60a15e01161646b8dbf7
+captured in 14 ms, point ready after 746 ms more, disk copy + create + running in 830 ms (vx calls included)
+ID                        NAME              KIND  PHASE    CPUS  MEMORY  WORKER
+mch_29db2b9ff39ae8fad925  hand-0            oci   running  1     1 GiB   worker-0
+mch_95d491a23ac648f4f281  hand-1            oci   running  1     1 GiB   worker-1
+mch_60a15e01161646b8dbf7  fork-on-worker-1  oci   running  1     1 GiB   worker-1
+in the fork: memory mark, uptime, its own web server:
+written in memory by the source
+16.00 12.52
+hello from hand-0
+5cc28a68e7743918608b6303fd3f8239  -
+5cc28a68e7743918608b6303fd3f8239  -
+
+--- 2027-01-01 09:42:56 UTC  capture mch_95d491a23ac648f4f281, start it on worker-0
+14.45 11.23
+│ Waiting for the point pnt_bdacc9a78dff909410f8…
+The point pnt_bdacc9a78dff909410f8 is ready.
+│ Waiting for the disk dsk_39e8954ee73b3751ea22…
+The disk dsk_39e8954ee73b3751ea22 is ready.
+│ Creating machine mch_8852288babc8f1b030e6
+captured in 17 ms, point ready after 805 ms more, disk copy + create + running in 1012 ms (vx calls included)
+ID                        NAME              KIND  PHASE    CPUS  MEMORY  WORKER
+mch_29db2b9ff39ae8fad925  hand-0            oci   running  1     1 GiB   worker-0
+mch_95d491a23ac648f4f281  hand-1            oci   running  1     1 GiB   worker-1
+mch_60a15e01161646b8dbf7  fork-on-worker-1  oci   running  1     1 GiB   worker-1
+mch_8852288babc8f1b030e6  fork-on-worker-0  oci   running  1     1 GiB   worker-0
+in the fork: memory mark, uptime, its own web server:
+written in memory by the source
+15.13 11.27
+hello from hand-1
+73c2080aeb8ea5ee5dc343304d77876a  -
+73c2080aeb8ea5ee5dc343304d77876a  -
+
+--- 2027-01-01 09:43:01 UTC  done
+NAME       KIND     ARCHITECTURE  ADDRESS        MEMBERSHIP  PLACEMENT  HEALTH  BUILD             RULES
+ctl-0      control  x86-64        192.168.77.10                                 dba406df9d07b3d9  5-16
+ingress-0  ingress  x86-64        192.168.77.11  serving                alive   dba406df9d07b3d9  5-16
+worker-0   worker   x86-64        192.168.77.20  serving     included   alive   dba406df9d07b3d9  5-16
+worker-1   worker   x86-64        192.168.77.21  serving     included   alive   dba406df9d07b3d9  5-16
+
+--- 2027-01-01 09:43:11 UTC  from vx2-host, outside the cluster, through the public port to the machine on worker-1
+$ curl http://192.168.77.10:30759/
+hello from hand-1
+HTTP 200 in 0.055471 s
+
+--- 2027-01-01 10:32:52 UTC  after all PipeCD releases
+$ vx node list
+NAME       KIND     ARCHITECTURE  ADDRESS        MEMBERSHIP  PLACEMENT  HEALTH  BUILD             RULES
+ctl-0      control  x86-64        192.168.77.10                                 dba406df9d07b3d9  5-16
+ingress-0  ingress  x86-64        192.168.77.11  serving                alive   dba406df9d07b3d9  5-16
+worker-0   worker   x86-64        192.168.77.20  serving     included   alive   dba406df9d07b3d9  5-16
+worker-1   worker   x86-64        192.168.77.21  serving     included   alive   dba406df9d07b3d9  5-16
+$ vx machine list
+ID                        NAME              KIND  PHASE    CPUS  MEMORY   WORKER
+mch_c4db4c76470d34b99ce5  paylane-311a98cf  oci   running  1     512 MiB  worker-0
+$ vx point list
+ID                        NAME                     MACHINE                   KIND  READY
+pnt_68c6dffa62e8998daff9  paylane-before-aedc516b  mch_9776f516040fe0b6d40a  oci   yes
+pnt_0f364f2606f454a30408  paylane-before-311a98cf  mch_476e5731029ad4fe4533  oci   yes
+$ vx disk list
+ID                        NAME                   SIZE    STATE   IMAGE
+dsk_b027f84767232c11504b                         10 GiB  frozen  192.168.77.10:5000/paylane:v1
+dsk_406741cd408711412956                         64 MiB  frozen
+dsk_0b1fd1de752085b9cb59                         10 GiB  frozen  192.168.77.10:5000/paylane:v2.2
+dsk_dd91577cfd85449b7dd3                         64 MiB  frozen
+dsk_fbe215e2ab988e3f695b  paylane-311a98cf-data  64 MiB  ready
+dsk_29a5e68d803ed65e7cfd  paylane-311a98cf-boot  10 GiB  ready   192.168.77.10:5000/paylane:v2.2
+$ vx port list
+ID                        NAME          ADDRESS                  TO                                  FROM
+prt_253250ca5a476fcd1191  paylane-main  192.168.77.12:30980/tcp  mch_c4db4c76470d34b99ce5:eth0:8080  everyone
+$ vx network list
+ID                        NAME     CONNECTED  LEARNED
+net_c47e1c580b3fed48e911  paylane
+
+=== The PayLane address asked from vx2-host, outside the cluster, during the PipeCD releases
+(v1 in P1 was not asked: the client command failed to start. The v1 answer below is from the restore in P5.)
+--- 2027-01-01 10:04:15 UTC  P2: promoted, before approval: v2.2 on worker-1, at the address v1 had on worker-0
+$ curl http://192.168.77.12:30980/
+PayLane v2.2, ledger schema 2, 5 payments
+
+--- 2027-01-01 10:04:25 UTC  P2: one payment on v2.2
+$ curl -X POST 'http://192.168.77.12:30980/?amount=12.50'
+PayLane v2.2, ledger schema 2, 6 payments
+
+--- 2027-01-01 10:04:30 UTC  P2: after the payment
+$ curl http://192.168.77.12:30980/
+PayLane v2.2, ledger schema 2, 6 payments
+
+--- 2027-01-01 10:07:06 UTC  P3: v2.3 promoted on worker-1, before the rollback
+$ curl http://192.168.77.12:30980/
+PayLane v2.3, ledger schema 2, 6 payments
+
+--- 2027-01-01 10:09:10 UTC  P3: after Cancel with Rollback: v2.2 on worker-0, same address
+$ curl http://192.168.77.12:30980/
+PayLane v2.2, ledger schema 2, 6 payments
+
+--- 2027-01-01 10:12:27 UTC  P4: after v2.4 failed its dress rehearsal on worker-1: v2.2 still serves from worker-0
+$ curl http://192.168.77.12:30980/
+PayLane v2.2, ledger schema 2, 6 payments
+
+--- 2027-01-01 10:14:16 UTC  P5: v1 restored on worker-1
+$ curl http://192.168.77.12:30980/
+PayLane v1, ledger schema 1, 5 payments
+
+--- 2027-01-01 10:15:17 UTC  P5b: v2.2 restored on worker-1
+$ curl http://192.168.77.12:30980/
+PayLane v2.2, ledger schema 2, 6 payments
+
+--- 2027-01-01 10:30:28 UTC  P6: v2.4 failed again, v2.2 still serves from worker-1
+$ curl http://192.168.77.12:30980/
+PayLane v2.2, ledger schema 2, 6 payments
+
+--- 2027-01-01 10:32:17 UTC  P7: v2.2 approved, on worker-0
+$ curl http://192.168.77.12:30980/
+PayLane v2.2, ledger schema 2, 6 payments
+

@@ -1,0 +1,1183 @@
+=== run 1, 2027-01-01 09:47:43 UTC, two virtax 0.1.30 workers in virtual machines on one physical host, tw/core a7c55b0
+=== RUN   TestRealTwoWorkers
+    real2w_test.go:65: === new machines now go only to worker-0
+    real_test.go:320: [client] Created paylane-it-client-client (mch_b4e120b83f1d02b0be4d) from 192.168.77.10:5000/paylane:v1
+    real2w_test.go:75: the client: mch_b4e120b83f1d02b0be4d runs on worker-0
+    real2w_test.go:78: [tw-1-v1] --- VIRTAX_REHEARSE (192.168.77.10:5000/paylane:v1)
+    real_test.go:320: [tw-1-v1] No live machine yet, so there is no data to rehearse against. Skipping.
+    real2w_test.go:78: [tw-1-v1] --- VIRTAX_REHEARSE: ok in 0s
+    real2w_test.go:78: [tw-1-v1] --- VIRTAX_POINT (192.168.77.10:5000/paylane:v1)
+    real_test.go:320: [tw-1-v1] No live machine yet: nothing to capture. Skipping.
+    real2w_test.go:78: [tw-1-v1] --- VIRTAX_POINT: ok in 1ms
+    real2w_test.go:78: [tw-1-v1] --- VIRTAX_PROMOTE (192.168.77.10:5000/paylane:v1)
+    real_test.go:320: [tw-1-v1] Nothing is live yet: made an empty data disk dsk_5d5afc883e88fdf03238 for /var/lib/paylane
+    real_test.go:320: [tw-1-v1] Created paylane-it-tw-1-v1 (mch_75de410950ad90d2f69b) from 192.168.77.10:5000/paylane:v1
+    real_test.go:320: [tw-1-v1] Allocated the main port 192.168.77.10:32169
+    real_test.go:320: [tw-1-v1] Main port 192.168.77.10:32169 routes to mch_75de410950ad90d2f69b on worker-0
+    real2w_test.go:78: [tw-1-v1] --- VIRTAX_PROMOTE: ok in 6.159s
+    real2w_test.go:80: v1, live: mch_75de410950ad90d2f69b runs on worker-0
+    real_test.go:112: GET http://192.168.77.10:32169/?amount=42.00: exit code 1 <nil>wget: download timed out
+--- FAIL: TestRealTwoWorkers (93.40s)
+FAIL
+exit 1
+
+(Run 1 failed on the cluster layout, not on the plugin: the public ports were on 192.168.77.10, the control node own address, and virtax lets no machine reach a node own address. The ports now have an address of their own, 192.168.77.12.)
+
+=== run 2, 2027-01-01 09:55:09 UTC, two virtax 0.1.30 workers in virtual machines on one physical host, tw/core a7c55b0
+=== RUN   TestRealTwoWorkers
+    real2w_test.go:65: === new machines now go only to worker-0
+    real_test.go:320: [client] Created paylane-it-client-client (mch_249955e1852a953141de) from 192.168.77.10:5000/paylane:v1
+    real2w_test.go:75: the client: mch_249955e1852a953141de runs on worker-0
+    real2w_test.go:78: [tw-1-v1] --- VIRTAX_REHEARSE (192.168.77.10:5000/paylane:v1)
+    real_test.go:320: [tw-1-v1] No live machine yet, so there is no data to rehearse against. Skipping.
+    real2w_test.go:78: [tw-1-v1] --- VIRTAX_REHEARSE: ok in 1ms
+    real2w_test.go:78: [tw-1-v1] --- VIRTAX_POINT (192.168.77.10:5000/paylane:v1)
+    real_test.go:320: [tw-1-v1] No live machine yet: nothing to capture. Skipping.
+    real2w_test.go:78: [tw-1-v1] --- VIRTAX_POINT: ok in 1ms
+    real2w_test.go:78: [tw-1-v1] --- VIRTAX_PROMOTE (192.168.77.10:5000/paylane:v1)
+    real_test.go:320: [tw-1-v1] Nothing is live yet: made an empty data disk dsk_1ba57c60961e8cbff11e for /var/lib/paylane
+    real_test.go:320: [tw-1-v1] Created paylane-it-tw-1-v1 (mch_907c292fafd47d39ec15) from 192.168.77.10:5000/paylane:v1
+    real_test.go:320: [tw-1-v1] Allocated the main port 192.168.77.12:32399
+    real_test.go:320: [tw-1-v1] Main port 192.168.77.12:32399 routes to mch_907c292fafd47d39ec15 on worker-0
+    real2w_test.go:78: [tw-1-v1] --- VIRTAX_PROMOTE: ok in 6.173s
+    real2w_test.go:80: v1, live: mch_907c292fafd47d39ec15 runs on worker-0
+    real2w_test.go:83: the client gets "PayLane v1, ledger schema 1, 6 payments" through the main port
+    real2w_test.go:91: === new machines now go only to worker-1
+    real2w_test.go:93: [tw-2-v22] --- VIRTAX_REHEARSE (192.168.77.10:5000/paylane:v2.2)
+    real_test.go:320: [tw-2-v22] Captured point pnt_8b3761372c8c35441845 of the live machine mch_907c292fafd47d39ec15 on worker-0
+    real_test.go:320: [tw-2-v22] Copied the live data disk to dsk_c29ac2238f85992983b3
+    real_test.go:320: [tw-2-v22] Booted mch_488f366a49dcffc5537b on worker-1 from the new version 192.168.77.10:5000/paylane:v2.2 on the sealed network net_eb6b329794d7fed39008 (egress: none), live data at /var/lib/paylane
+    real_test.go:320: [tw-2-v22] Running "paylane migrate" in the new version
+    real_test.go:320: [tw-2-v22] paylane v2.2: ledger at /var/lib/paylane is schema "1", this version wants 2
+        migrated 6 rows to schema 2
+    real_test.go:320: [tw-2-v22] The rehearse command passed (exit code 0)
+    real_test.go:320: [tw-2-v22] Started mch_a746c3296ad0aa7e3b92 on worker-1 serving the new version on the migrated copy, on the sealed network (egress: none)
+    real_test.go:320: [tw-2-v22] GET /healthz: 200 OK
+    real_test.go:320: [tw-2-v22] GET /receipts: 200 OK
+    real_test.go:320: [tw-2-v22] Dress rehearsal of 192.168.77.10:5000/paylane:v2.2 passed: the migration and 2 requests against a copy of live data
+    real_test.go:320: [tw-2-v22] Removed the rehearsal machine, its disks, the point and the network
+    real2w_test.go:93: [tw-2-v22] --- VIRTAX_REHEARSE: ok in 14.048s
+    real2w_test.go:95: rehearse machine mch_488f366a49dcffc5537b (paylane-it-rehearse-tw-2-v22) ran on worker-1
+    real2w_test.go:95: rehearse machine mch_a746c3296ad0aa7e3b92 (paylane-it-rehearse-tw-2-v22-serve) ran on worker-1
+    real2w_test.go:97: [tw-2-v22] --- VIRTAX_POINT (192.168.77.10:5000/paylane:v2.2)
+    real_test.go:320: [tw-2-v22] Captured point pnt_0321aa6f23ddfe511547 of mch_907c292fafd47d39ec15 on worker-0 (version "v1") for rollback
+    real2w_test.go:97: [tw-2-v22] --- VIRTAX_POINT: ok in 406ms
+    real2w_test.go:99: v1, just captured: mch_907c292fafd47d39ec15 runs on worker-0
+    real2w_test.go:100: [tw-2-v22] --- VIRTAX_CANARY (192.168.77.10:5000/paylane:v2.2)
+    real_test.go:320: [tw-2-v22] Copied the data disk of the live machine mch_907c292fafd47d39ec15 (point pnt_80172de67f13e9614d7e)
+    real_test.go:320: [tw-2-v22] Created paylane-it-tw-2-v22 (mch_73ea195e9fec00e14430) from 192.168.77.10:5000/paylane:v2.2
+    real_test.go:320: [tw-2-v22] Allocated the canary port 192.168.77.12:31821
+    real_test.go:320: [tw-2-v22] Canary port 192.168.77.12:31821 routes to mch_73ea195e9fec00e14430 on worker-1
+    real_test.go:320: [tw-2-v22] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-2-v22] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-2-v22] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-2-v22] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-2-v22] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-2-v22] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-2-v22] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-2-v22] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-2-v22] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-2-v22] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-2-v22] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-2-v22] Canary passed 11 checks over 20s
+    real2w_test.go:100: [tw-2-v22] --- VIRTAX_CANARY: ok in 28.26s
+    real2w_test.go:101: release machine mch_73ea195e9fec00e14430 (paylane-it-tw-2-v22) ran on worker-1
+    real2w_test.go:105: v1, live during the canary: mch_907c292fafd47d39ec15 runs on worker-0
+    real2w_test.go:108: [tw-2-v22] --- VIRTAX_PROMOTE (192.168.77.10:5000/paylane:v2.2)
+    real_test.go:320: [tw-2-v22] Main port 192.168.77.12:32399 routes to mch_73ea195e9fec00e14430 on worker-1
+    real_test.go:320: [tw-2-v22] Removed the old machine mch_907c292fafd47d39ec15 on worker-0
+    real_test.go:320: [tw-2-v22] Released the canary port 192.168.77.12:31821
+    real2w_test.go:108: [tw-2-v22] --- VIRTAX_PROMOTE: ok in 447ms
+    real2w_test.go:113: v2.2, live: mch_73ea195e9fec00e14430 runs on worker-1
+    real2w_test.go:115: the client gets "PayLane v2.2, ledger schema 2, 6 payments" through the main port
+    real2w_test.go:131: [tw-3-v23] --- VIRTAX_REHEARSE (192.168.77.10:5000/paylane:v2.3)
+    real_test.go:320: [tw-3-v23] Captured point pnt_feaf6e553ade7989408b of the live machine mch_73ea195e9fec00e14430 on worker-1
+    real_test.go:320: [tw-3-v23] Copied the live data disk to dsk_94f2b77482d49afd4c4f
+    real_test.go:320: [tw-3-v23] Booted mch_3f3c834009a835b1e299 on worker-1 from the new version 192.168.77.10:5000/paylane:v2.3 on the sealed network net_2b3c467c6248d7976079 (egress: none), live data at /var/lib/paylane
+    real_test.go:320: [tw-3-v23] Running "paylane migrate" in the new version
+    real_test.go:320: [tw-3-v23] paylane v2.3: ledger at /var/lib/paylane is schema "2", this version wants 2
+        nothing to migrate
+    real_test.go:320: [tw-3-v23] The rehearse command passed (exit code 0)
+    real_test.go:320: [tw-3-v23] Started mch_90a7c9ca98317572857a on worker-1 serving the new version on the migrated copy, on the sealed network (egress: none)
+    real_test.go:320: [tw-3-v23] GET /healthz: 200 OK
+    real_test.go:320: [tw-3-v23] GET /receipts: 200 OK
+    real_test.go:320: [tw-3-v23] Dress rehearsal of 192.168.77.10:5000/paylane:v2.3 passed: the migration and 2 requests against a copy of live data
+    real_test.go:320: [tw-3-v23] Removed the rehearsal machine, its disks, the point and the network
+    real2w_test.go:131: [tw-3-v23] --- VIRTAX_REHEARSE: ok in 14.038s
+    real2w_test.go:131: [tw-3-v23] --- VIRTAX_POINT (192.168.77.10:5000/paylane:v2.3)
+    real_test.go:320: [tw-3-v23] Captured point pnt_f39b3fb2999914a6f2e2 of mch_73ea195e9fec00e14430 on worker-1 (version "v2.2") for rollback
+    real2w_test.go:131: [tw-3-v23] --- VIRTAX_POINT: ok in 426ms
+    real2w_test.go:133: v2.2, just captured: mch_73ea195e9fec00e14430 runs on worker-1
+    real2w_test.go:134: [tw-3-v23] --- VIRTAX_CANARY (192.168.77.10:5000/paylane:v2.3)
+    real_test.go:320: [tw-3-v23] Copied the data disk of the live machine mch_73ea195e9fec00e14430 (point pnt_3d29ae03d37e3eb54bed)
+    real_test.go:320: [tw-3-v23] Created paylane-it-tw-3-v23 (mch_32a20c51b1fae582ec43) from 192.168.77.10:5000/paylane:v2.3
+    real_test.go:320: [tw-3-v23] Allocated the canary port 192.168.77.12:32106
+    real_test.go:320: [tw-3-v23] Canary port 192.168.77.12:32106 routes to mch_32a20c51b1fae582ec43 on worker-1
+    real_test.go:320: [tw-3-v23] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-3-v23] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-3-v23] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-3-v23] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-3-v23] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-3-v23] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-3-v23] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-3-v23] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-3-v23] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-3-v23] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-3-v23] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-3-v23] Canary passed 11 checks over 20s
+    real2w_test.go:134: [tw-3-v23] --- VIRTAX_CANARY: ok in 27.513s
+    real2w_test.go:134: [tw-3-v23] --- VIRTAX_PROMOTE (192.168.77.10:5000/paylane:v2.3)
+    real_test.go:320: [tw-3-v23] Main port 192.168.77.12:32399 routes to mch_32a20c51b1fae582ec43 on worker-1
+    real_test.go:320: [tw-3-v23] Removed the old machine mch_73ea195e9fec00e14430 on worker-1
+    real_test.go:320: [tw-3-v23] Released the canary port 192.168.77.12:32106
+    real2w_test.go:134: [tw-3-v23] --- VIRTAX_PROMOTE: ok in 424ms
+    real2w_test.go:136: v2.3, live: mch_32a20c51b1fae582ec43 runs on worker-1
+    real2w_test.go:137: the client gets "PayLane v2.3, ledger schema 2, 7 payments" through the main port
+    real2w_test.go:144: === new machines now go only to worker-0
+    real2w_test.go:145: [tw-3-v23] --- VIRTAX_ROLLBACK (192.168.77.10:5000/paylane:v2.3)
+    real_test.go:320: [tw-3-v23] Started mch_623dcf6e03f22d9c02fa on worker-0 from point pnt_f39b3fb2999914a6f2e2 in 1.058s (disk copy, create, until running)
+    real_test.go:320: [tw-3-v23] Routed the main port to it in 7ms
+    real_test.go:320: [tw-3-v23] Restored point pnt_f39b3fb2999914a6f2e2 as mch_623dcf6e03f22d9c02fa on worker-0 and routed the main port to it in 1.075s
+    real_test.go:320: [tw-3-v23] Removed the new machine mch_32a20c51b1fae582ec43 on worker-1
+    real2w_test.go:145: [tw-3-v23] --- VIRTAX_ROLLBACK: ok in 1.325s
+    real2w_test.go:153: v2.2, restored: mch_623dcf6e03f22d9c02fa runs on worker-0
+    real2w_test.go:154: restore machine mch_623dcf6e03f22d9c02fa (paylane-it-restore-tw-3-v23) ran on worker-0
+    real2w_test.go:156: the client gets "PayLane v2.2, ledger schema 2, 7 payments" through the main port
+    real2w_test.go:160: restored v2.2 on worker-0 from a point captured on worker-1 in 1.325s (stage time)
+    real2w_test.go:161: machines of paylane-it: map[mch_623dcf6e03f22d9c02fa:restore/PHASE_RUNNING]
+    real2w_test.go:165: release machine mch_73ea195e9fec00e14430 (paylane-it-tw-2-v22) ran on worker-1
+    real2w_test.go:166: rehearse machine mch_3f3c834009a835b1e299 (paylane-it-rehearse-tw-3-v23) ran on worker-1
+    real2w_test.go:166: rehearse machine mch_90a7c9ca98317572857a (paylane-it-rehearse-tw-3-v23-serve) ran on worker-1
+    real2w_test.go:167: release machine mch_32a20c51b1fae582ec43 (paylane-it-tw-3-v23) ran on worker-1
+--- PASS: TestRealTwoWorkers (110.76s)
+PASS
+exit 0
+=== run 3, 2027-01-01 09:57:20 UTC, two virtax 0.1.30 workers in virtual machines on one physical host, tw/core a7c55b0
+=== RUN   TestRealTwoWorkers
+    real2w_test.go:65: === new machines now go only to worker-0
+    real_test.go:320: [client] Created paylane-it-client-client (mch_1bf80c9ab3ef618d3b8c) from 192.168.77.10:5000/paylane:v1
+    real2w_test.go:75: the client: mch_1bf80c9ab3ef618d3b8c runs on worker-0
+    real2w_test.go:78: [tw-1-v1] --- VIRTAX_REHEARSE (192.168.77.10:5000/paylane:v1)
+    real_test.go:320: [tw-1-v1] No live machine yet, so there is no data to rehearse against. Skipping.
+    real2w_test.go:78: [tw-1-v1] --- VIRTAX_REHEARSE: ok in 1ms
+    real2w_test.go:78: [tw-1-v1] --- VIRTAX_POINT (192.168.77.10:5000/paylane:v1)
+    real_test.go:320: [tw-1-v1] No live machine yet: nothing to capture. Skipping.
+    real2w_test.go:78: [tw-1-v1] --- VIRTAX_POINT: ok in 1ms
+    real2w_test.go:78: [tw-1-v1] --- VIRTAX_PROMOTE (192.168.77.10:5000/paylane:v1)
+    real_test.go:320: [tw-1-v1] Nothing is live yet: made an empty data disk dsk_5d9f68a1469e98616ab4 for /var/lib/paylane
+    real_test.go:320: [tw-1-v1] Created paylane-it-tw-1-v1 (mch_075248656cc5ebaeb92c) from 192.168.77.10:5000/paylane:v1
+    real_test.go:320: [tw-1-v1] Allocated the main port 192.168.77.12:30409
+    real_test.go:320: [tw-1-v1] Main port 192.168.77.12:30409 routes to mch_075248656cc5ebaeb92c on worker-0
+    real2w_test.go:78: [tw-1-v1] --- VIRTAX_PROMOTE: ok in 6.768s
+    real2w_test.go:80: v1, live: mch_075248656cc5ebaeb92c runs on worker-0
+    real2w_test.go:83: the client gets "PayLane v1, ledger schema 1, 6 payments" through the main port
+    real2w_test.go:91: === new machines now go only to worker-1
+    real2w_test.go:93: [tw-2-v22] --- VIRTAX_REHEARSE (192.168.77.10:5000/paylane:v2.2)
+    real_test.go:320: [tw-2-v22] Captured point pnt_962cfc84bf9ee7529062 of the live machine mch_075248656cc5ebaeb92c on worker-0
+    real_test.go:320: [tw-2-v22] Copied the live data disk to dsk_465bf42d932f8521f17c
+    real_test.go:320: [tw-2-v22] Booted mch_78355329ae7ca5f18532 on worker-1 from the new version 192.168.77.10:5000/paylane:v2.2 on the sealed network net_a389b58bfb90e3b7fa77 (egress: none), live data at /var/lib/paylane
+    real_test.go:320: [tw-2-v22] Running "paylane migrate" in the new version
+    real_test.go:320: [tw-2-v22] paylane v2.2: ledger at /var/lib/paylane is schema "1", this version wants 2
+        migrated 6 rows to schema 2
+    real_test.go:320: [tw-2-v22] The rehearse command passed (exit code 0)
+    real_test.go:320: [tw-2-v22] Started mch_8123aa0f8d5e9dfc3186 on worker-1 serving the new version on the migrated copy, on the sealed network (egress: none)
+    real_test.go:320: [tw-2-v22] GET /healthz: 200 OK
+    real_test.go:320: [tw-2-v22] GET /receipts: 200 OK
+    real_test.go:320: [tw-2-v22] Dress rehearsal of 192.168.77.10:5000/paylane:v2.2 passed: the migration and 2 requests against a copy of live data
+    real_test.go:320: [tw-2-v22] Removed the rehearsal machine, its disks, the point and the network
+    real2w_test.go:93: [tw-2-v22] --- VIRTAX_REHEARSE: ok in 14.35s
+    real2w_test.go:95: rehearse machine mch_78355329ae7ca5f18532 (paylane-it-rehearse-tw-2-v22) ran on worker-1
+    real2w_test.go:95: rehearse machine mch_8123aa0f8d5e9dfc3186 (paylane-it-rehearse-tw-2-v22-serve) ran on worker-1
+    real2w_test.go:97: [tw-2-v22] --- VIRTAX_POINT (192.168.77.10:5000/paylane:v2.2)
+    real_test.go:320: [tw-2-v22] Captured point pnt_76780a73ac42847f0078 of mch_075248656cc5ebaeb92c on worker-0 (version "v1") for rollback
+    real2w_test.go:97: [tw-2-v22] --- VIRTAX_POINT: ok in 431ms
+    real2w_test.go:99: v1, just captured: mch_075248656cc5ebaeb92c runs on worker-0
+    real2w_test.go:100: [tw-2-v22] --- VIRTAX_CANARY (192.168.77.10:5000/paylane:v2.2)
+    real_test.go:320: [tw-2-v22] Copied the data disk of the live machine mch_075248656cc5ebaeb92c (point pnt_e4871aa124394314ad26)
+    real_test.go:320: [tw-2-v22] Created paylane-it-tw-2-v22 (mch_d51f918d63dd788046ae) from 192.168.77.10:5000/paylane:v2.2
+    real_test.go:320: [tw-2-v22] Allocated the canary port 192.168.77.12:30001
+    real_test.go:320: [tw-2-v22] Canary port 192.168.77.12:30001 routes to mch_d51f918d63dd788046ae on worker-1
+    real_test.go:320: [tw-2-v22] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-2-v22] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-2-v22] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-2-v22] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-2-v22] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-2-v22] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-2-v22] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-2-v22] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-2-v22] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-2-v22] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-2-v22] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-2-v22] Canary passed 11 checks over 20s
+    real2w_test.go:100: [tw-2-v22] --- VIRTAX_CANARY: ok in 28.154s
+    real2w_test.go:101: release machine mch_d51f918d63dd788046ae (paylane-it-tw-2-v22) ran on worker-1
+    real2w_test.go:105: v1, live during the canary: mch_075248656cc5ebaeb92c runs on worker-0
+    real2w_test.go:108: [tw-2-v22] --- VIRTAX_PROMOTE (192.168.77.10:5000/paylane:v2.2)
+    real_test.go:320: [tw-2-v22] Main port 192.168.77.12:30409 routes to mch_d51f918d63dd788046ae on worker-1
+    real_test.go:320: [tw-2-v22] Removed the old machine mch_075248656cc5ebaeb92c on worker-0
+    real_test.go:320: [tw-2-v22] Released the canary port 192.168.77.12:30001
+    real2w_test.go:108: [tw-2-v22] --- VIRTAX_PROMOTE: ok in 425ms
+    real2w_test.go:113: v2.2, live: mch_d51f918d63dd788046ae runs on worker-1
+    real2w_test.go:115: the client gets "PayLane v2.2, ledger schema 2, 6 payments" through the main port
+    real2w_test.go:131: [tw-3-v23] --- VIRTAX_REHEARSE (192.168.77.10:5000/paylane:v2.3)
+    real_test.go:320: [tw-3-v23] Captured point pnt_d0ce7303ca8984b8d121 of the live machine mch_d51f918d63dd788046ae on worker-1
+    real_test.go:320: [tw-3-v23] Copied the live data disk to dsk_df109bceb88a8fae2875
+    real_test.go:320: [tw-3-v23] Booted mch_5ebad3cba3a9fca94658 on worker-1 from the new version 192.168.77.10:5000/paylane:v2.3 on the sealed network net_68d9977feadf88f738a0 (egress: none), live data at /var/lib/paylane
+    real_test.go:320: [tw-3-v23] Running "paylane migrate" in the new version
+    real_test.go:320: [tw-3-v23] paylane v2.3: ledger at /var/lib/paylane is schema "2", this version wants 2
+        nothing to migrate
+    real_test.go:320: [tw-3-v23] The rehearse command passed (exit code 0)
+    real_test.go:320: [tw-3-v23] Started mch_f5cf2cc466bcdb988bc8 on worker-1 serving the new version on the migrated copy, on the sealed network (egress: none)
+    real_test.go:320: [tw-3-v23] GET /healthz: 200 OK
+    real_test.go:320: [tw-3-v23] GET /receipts: 200 OK
+    real_test.go:320: [tw-3-v23] Dress rehearsal of 192.168.77.10:5000/paylane:v2.3 passed: the migration and 2 requests against a copy of live data
+    real_test.go:320: [tw-3-v23] Removed the rehearsal machine, its disks, the point and the network
+    real2w_test.go:131: [tw-3-v23] --- VIRTAX_REHEARSE: ok in 13.355s
+    real2w_test.go:131: [tw-3-v23] --- VIRTAX_POINT (192.168.77.10:5000/paylane:v2.3)
+    real_test.go:320: [tw-3-v23] Captured point pnt_7ead8eb0a1bf85cc0ff9 of mch_d51f918d63dd788046ae on worker-1 (version "v2.2") for rollback
+    real2w_test.go:131: [tw-3-v23] --- VIRTAX_POINT: ok in 439ms
+    real2w_test.go:133: v2.2, just captured: mch_d51f918d63dd788046ae runs on worker-1
+    real2w_test.go:134: [tw-3-v23] --- VIRTAX_CANARY (192.168.77.10:5000/paylane:v2.3)
+    real_test.go:320: [tw-3-v23] Copied the data disk of the live machine mch_d51f918d63dd788046ae (point pnt_abc72c1f1eb5bd419632)
+    real_test.go:320: [tw-3-v23] Created paylane-it-tw-3-v23 (mch_44d2f4921a20fc65d16f) from 192.168.77.10:5000/paylane:v2.3
+    real_test.go:320: [tw-3-v23] Allocated the canary port 192.168.77.12:32174
+    real_test.go:320: [tw-3-v23] Canary port 192.168.77.12:32174 routes to mch_44d2f4921a20fc65d16f on worker-1
+    real_test.go:320: [tw-3-v23] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-3-v23] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-3-v23] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-3-v23] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-3-v23] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-3-v23] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-3-v23] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-3-v23] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-3-v23] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-3-v23] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-3-v23] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-3-v23] Canary passed 11 checks over 20s
+    real2w_test.go:134: [tw-3-v23] --- VIRTAX_CANARY: ok in 28.276s
+    real2w_test.go:134: [tw-3-v23] --- VIRTAX_PROMOTE (192.168.77.10:5000/paylane:v2.3)
+    real_test.go:320: [tw-3-v23] Main port 192.168.77.12:30409 routes to mch_44d2f4921a20fc65d16f on worker-1
+    real_test.go:320: [tw-3-v23] Removed the old machine mch_d51f918d63dd788046ae on worker-1
+    real_test.go:320: [tw-3-v23] Released the canary port 192.168.77.12:32174
+    real2w_test.go:134: [tw-3-v23] --- VIRTAX_PROMOTE: ok in 426ms
+    real2w_test.go:136: v2.3, live: mch_44d2f4921a20fc65d16f runs on worker-1
+    real2w_test.go:137: the client gets "PayLane v2.3, ledger schema 2, 7 payments" through the main port
+    real2w_test.go:144: === new machines now go only to worker-0
+    real2w_test.go:145: [tw-3-v23] --- VIRTAX_ROLLBACK (192.168.77.10:5000/paylane:v2.3)
+    real_test.go:320: [tw-3-v23] Started mch_1e373c0aa4f5062fd2d6 on worker-0 from point pnt_7ead8eb0a1bf85cc0ff9 in 1.031s (disk copy, create, until running)
+    real_test.go:320: [tw-3-v23] Routed the main port to it in 8ms
+    real_test.go:320: [tw-3-v23] Restored point pnt_7ead8eb0a1bf85cc0ff9 as mch_1e373c0aa4f5062fd2d6 on worker-0 and routed the main port to it in 1.048s
+    real_test.go:320: [tw-3-v23] Removed the new machine mch_44d2f4921a20fc65d16f on worker-1
+    real2w_test.go:145: [tw-3-v23] --- VIRTAX_ROLLBACK: ok in 1.33s
+    real2w_test.go:153: v2.2, restored: mch_1e373c0aa4f5062fd2d6 runs on worker-0
+    real2w_test.go:154: restore machine mch_1e373c0aa4f5062fd2d6 (paylane-it-restore-tw-3-v23) ran on worker-0
+    real2w_test.go:156: the client gets "PayLane v2.2, ledger schema 2, 7 payments" through the main port
+    real2w_test.go:160: restored v2.2 on worker-0 from a point captured on worker-1 in 1.33s (stage time)
+    real2w_test.go:161: machines of paylane-it: map[mch_1e373c0aa4f5062fd2d6:restore/PHASE_RUNNING]
+    real2w_test.go:165: release machine mch_d51f918d63dd788046ae (paylane-it-tw-2-v22) ran on worker-1
+    real2w_test.go:166: rehearse machine mch_5ebad3cba3a9fca94658 (paylane-it-rehearse-tw-3-v23) ran on worker-1
+    real2w_test.go:166: rehearse machine mch_f5cf2cc466bcdb988bc8 (paylane-it-rehearse-tw-3-v23-serve) ran on worker-1
+    real2w_test.go:167: release machine mch_44d2f4921a20fc65d16f (paylane-it-tw-3-v23) ran on worker-1
+--- PASS: TestRealTwoWorkers (112.41s)
+PASS
+exit 0
+=== run 4, 2027-01-01 09:59:12 UTC, two virtax 0.1.30 workers in virtual machines on one physical host, tw/core a7c55b0
+=== RUN   TestRealTwoWorkers
+    real2w_test.go:65: === new machines now go only to worker-0
+    real_test.go:320: [client] Created paylane-it-client-client (mch_263e58afa67e1fc3bfa0) from 192.168.77.10:5000/paylane:v1
+    real2w_test.go:75: the client: mch_263e58afa67e1fc3bfa0 runs on worker-0
+    real2w_test.go:78: [tw-1-v1] --- VIRTAX_REHEARSE (192.168.77.10:5000/paylane:v1)
+    real_test.go:320: [tw-1-v1] No live machine yet, so there is no data to rehearse against. Skipping.
+    real2w_test.go:78: [tw-1-v1] --- VIRTAX_REHEARSE: ok in 0s
+    real2w_test.go:78: [tw-1-v1] --- VIRTAX_POINT (192.168.77.10:5000/paylane:v1)
+    real_test.go:320: [tw-1-v1] No live machine yet: nothing to capture. Skipping.
+    real2w_test.go:78: [tw-1-v1] --- VIRTAX_POINT: ok in 1ms
+    real2w_test.go:78: [tw-1-v1] --- VIRTAX_PROMOTE (192.168.77.10:5000/paylane:v1)
+    real_test.go:320: [tw-1-v1] Nothing is live yet: made an empty data disk dsk_f6efb0b6f065dce9ee78 for /var/lib/paylane
+    real_test.go:320: [tw-1-v1] Created paylane-it-tw-1-v1 (mch_7a426b1442c3b276bd5e) from 192.168.77.10:5000/paylane:v1
+    real_test.go:320: [tw-1-v1] Allocated the main port 192.168.77.12:30076
+    real_test.go:320: [tw-1-v1] Main port 192.168.77.12:30076 routes to mch_7a426b1442c3b276bd5e on worker-0
+    real2w_test.go:78: [tw-1-v1] --- VIRTAX_PROMOTE: ok in 7.397s
+    real2w_test.go:80: v1, live: mch_7a426b1442c3b276bd5e runs on worker-0
+    real2w_test.go:83: the client gets "PayLane v1, ledger schema 1, 6 payments" through the main port
+    real2w_test.go:91: === new machines now go only to worker-1
+    real2w_test.go:93: [tw-2-v22] --- VIRTAX_REHEARSE (192.168.77.10:5000/paylane:v2.2)
+    real_test.go:320: [tw-2-v22] Captured point pnt_c29d0ef179e51a0e3a68 of the live machine mch_7a426b1442c3b276bd5e on worker-0
+    real_test.go:320: [tw-2-v22] Copied the live data disk to dsk_6911d3cf3affe9fad6bb
+    real_test.go:320: [tw-2-v22] Booted mch_caf1e25993f14892536e on worker-1 from the new version 192.168.77.10:5000/paylane:v2.2 on the sealed network net_d986fcce9a90b858b629 (egress: none), live data at /var/lib/paylane
+    real_test.go:320: [tw-2-v22] Running "paylane migrate" in the new version
+    real_test.go:320: [tw-2-v22] paylane v2.2: ledger at /var/lib/paylane is schema "1", this version wants 2
+        migrated 6 rows to schema 2
+    real_test.go:320: [tw-2-v22] The rehearse command passed (exit code 0)
+    real_test.go:320: [tw-2-v22] Started mch_4ebf32353ed36bf6e75c on worker-1 serving the new version on the migrated copy, on the sealed network (egress: none)
+    real_test.go:320: [tw-2-v22] GET /healthz: 200 OK
+    real_test.go:320: [tw-2-v22] GET /receipts: 200 OK
+    real_test.go:320: [tw-2-v22] Dress rehearsal of 192.168.77.10:5000/paylane:v2.2 passed: the migration and 2 requests against a copy of live data
+    real_test.go:320: [tw-2-v22] Removed the rehearsal machine, its disks, the point and the network
+    real2w_test.go:93: [tw-2-v22] --- VIRTAX_REHEARSE: ok in 14.914s
+    real2w_test.go:95: rehearse machine mch_caf1e25993f14892536e (paylane-it-rehearse-tw-2-v22) ran on worker-1
+    real2w_test.go:95: rehearse machine mch_4ebf32353ed36bf6e75c (paylane-it-rehearse-tw-2-v22-serve) ran on worker-1
+    real2w_test.go:97: [tw-2-v22] --- VIRTAX_POINT (192.168.77.10:5000/paylane:v2.2)
+    real_test.go:320: [tw-2-v22] Captured point pnt_6e1b7d98d3948832e7ef of mch_7a426b1442c3b276bd5e on worker-0 (version "v1") for rollback
+    real2w_test.go:97: [tw-2-v22] --- VIRTAX_POINT: ok in 438ms
+    real2w_test.go:99: v1, just captured: mch_7a426b1442c3b276bd5e runs on worker-0
+    real2w_test.go:100: [tw-2-v22] --- VIRTAX_CANARY (192.168.77.10:5000/paylane:v2.2)
+    real_test.go:320: [tw-2-v22] Copied the data disk of the live machine mch_7a426b1442c3b276bd5e (point pnt_155cc58ed5ef529254ec)
+    real_test.go:320: [tw-2-v22] Created paylane-it-tw-2-v22 (mch_e452bec4d17329f8d42e) from 192.168.77.10:5000/paylane:v2.2
+    real_test.go:320: [tw-2-v22] Allocated the canary port 192.168.77.12:32176
+    real_test.go:320: [tw-2-v22] Canary port 192.168.77.12:32176 routes to mch_e452bec4d17329f8d42e on worker-1
+    real_test.go:320: [tw-2-v22] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-2-v22] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-2-v22] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-2-v22] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-2-v22] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-2-v22] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-2-v22] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-2-v22] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-2-v22] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-2-v22] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-2-v22] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-2-v22] Canary passed 11 checks over 20s
+    real2w_test.go:100: [tw-2-v22] --- VIRTAX_CANARY: ok in 27.665s
+    real2w_test.go:101: release machine mch_e452bec4d17329f8d42e (paylane-it-tw-2-v22) ran on worker-1
+    real2w_test.go:105: v1, live during the canary: mch_7a426b1442c3b276bd5e runs on worker-0
+    real2w_test.go:108: [tw-2-v22] --- VIRTAX_PROMOTE (192.168.77.10:5000/paylane:v2.2)
+    real_test.go:320: [tw-2-v22] Main port 192.168.77.12:30076 routes to mch_e452bec4d17329f8d42e on worker-1
+    real_test.go:320: [tw-2-v22] Removed the old machine mch_7a426b1442c3b276bd5e on worker-0
+    real_test.go:320: [tw-2-v22] Released the canary port 192.168.77.12:32176
+    real2w_test.go:108: [tw-2-v22] --- VIRTAX_PROMOTE: ok in 427ms
+    real2w_test.go:113: v2.2, live: mch_e452bec4d17329f8d42e runs on worker-1
+    real2w_test.go:115: the client gets "PayLane v2.2, ledger schema 2, 6 payments" through the main port
+    real2w_test.go:131: [tw-3-v23] --- VIRTAX_REHEARSE (192.168.77.10:5000/paylane:v2.3)
+    real_test.go:320: [tw-3-v23] Captured point pnt_768c4b06efbf54ae36dd of the live machine mch_e452bec4d17329f8d42e on worker-1
+    real_test.go:320: [tw-3-v23] Copied the live data disk to dsk_51e83ff90994532bcd16
+    real_test.go:320: [tw-3-v23] Booted mch_36387ddd990854b5ef91 on worker-1 from the new version 192.168.77.10:5000/paylane:v2.3 on the sealed network net_19e6f8366b72006a766e (egress: none), live data at /var/lib/paylane
+    real_test.go:320: [tw-3-v23] Running "paylane migrate" in the new version
+    real_test.go:320: [tw-3-v23] paylane v2.3: ledger at /var/lib/paylane is schema "2", this version wants 2
+        nothing to migrate
+    real_test.go:320: [tw-3-v23] The rehearse command passed (exit code 0)
+    real_test.go:320: [tw-3-v23] Started mch_5084e3e957aeb8833b11 on worker-1 serving the new version on the migrated copy, on the sealed network (egress: none)
+    real_test.go:320: [tw-3-v23] GET /healthz: 200 OK
+    real_test.go:320: [tw-3-v23] GET /receipts: 200 OK
+    real_test.go:320: [tw-3-v23] Dress rehearsal of 192.168.77.10:5000/paylane:v2.3 passed: the migration and 2 requests against a copy of live data
+    real_test.go:320: [tw-3-v23] Removed the rehearsal machine, its disks, the point and the network
+    real2w_test.go:131: [tw-3-v23] --- VIRTAX_REHEARSE: ok in 14.175s
+    real2w_test.go:131: [tw-3-v23] --- VIRTAX_POINT (192.168.77.10:5000/paylane:v2.3)
+    real_test.go:320: [tw-3-v23] Captured point pnt_d8beb2b85adb48c13bea of mch_e452bec4d17329f8d42e on worker-1 (version "v2.2") for rollback
+    real2w_test.go:131: [tw-3-v23] --- VIRTAX_POINT: ok in 436ms
+    real2w_test.go:133: v2.2, just captured: mch_e452bec4d17329f8d42e runs on worker-1
+    real2w_test.go:134: [tw-3-v23] --- VIRTAX_CANARY (192.168.77.10:5000/paylane:v2.3)
+    real_test.go:320: [tw-3-v23] Copied the data disk of the live machine mch_e452bec4d17329f8d42e (point pnt_9551370f59ee20a806b0)
+    real_test.go:320: [tw-3-v23] Created paylane-it-tw-3-v23 (mch_d2d676cfb13f1e9157a3) from 192.168.77.10:5000/paylane:v2.3
+    real_test.go:320: [tw-3-v23] Allocated the canary port 192.168.77.12:30324
+    real_test.go:320: [tw-3-v23] Canary port 192.168.77.12:30324 routes to mch_d2d676cfb13f1e9157a3 on worker-1
+    real_test.go:320: [tw-3-v23] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-3-v23] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-3-v23] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-3-v23] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-3-v23] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-3-v23] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-3-v23] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-3-v23] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-3-v23] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-3-v23] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-3-v23] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-3-v23] Canary passed 11 checks over 20s
+    real2w_test.go:134: [tw-3-v23] --- VIRTAX_CANARY: ok in 27.658s
+    real2w_test.go:134: [tw-3-v23] --- VIRTAX_PROMOTE (192.168.77.10:5000/paylane:v2.3)
+    real_test.go:320: [tw-3-v23] Main port 192.168.77.12:30076 routes to mch_d2d676cfb13f1e9157a3 on worker-1
+    real_test.go:320: [tw-3-v23] Removed the old machine mch_e452bec4d17329f8d42e on worker-1
+    real_test.go:320: [tw-3-v23] Released the canary port 192.168.77.12:30324
+    real2w_test.go:134: [tw-3-v23] --- VIRTAX_PROMOTE: ok in 446ms
+    real2w_test.go:136: v2.3, live: mch_d2d676cfb13f1e9157a3 runs on worker-1
+    real2w_test.go:137: the client gets "PayLane v2.3, ledger schema 2, 7 payments" through the main port
+    real2w_test.go:144: === new machines now go only to worker-0
+    real2w_test.go:145: [tw-3-v23] --- VIRTAX_ROLLBACK (192.168.77.10:5000/paylane:v2.3)
+    real_test.go:320: [tw-3-v23] Started mch_ccbefffe8e18a6a70bb0 on worker-0 from point pnt_d8beb2b85adb48c13bea in 929ms (disk copy, create, until running)
+    real_test.go:320: [tw-3-v23] Routed the main port to it in 7ms
+    real_test.go:320: [tw-3-v23] Restored point pnt_d8beb2b85adb48c13bea as mch_ccbefffe8e18a6a70bb0 on worker-0 and routed the main port to it in 942ms
+    real_test.go:320: [tw-3-v23] Removed the new machine mch_d2d676cfb13f1e9157a3 on worker-1
+    real2w_test.go:145: [tw-3-v23] --- VIRTAX_ROLLBACK: ok in 1.197s
+    real2w_test.go:153: v2.2, restored: mch_ccbefffe8e18a6a70bb0 runs on worker-0
+    real2w_test.go:154: restore machine mch_ccbefffe8e18a6a70bb0 (paylane-it-restore-tw-3-v23) ran on worker-0
+    real2w_test.go:156: the client gets "PayLane v2.2, ledger schema 2, 7 payments" through the main port
+    real2w_test.go:160: restored v2.2 on worker-0 from a point captured on worker-1 in 1.197s (stage time)
+    real2w_test.go:161: machines of paylane-it: map[mch_ccbefffe8e18a6a70bb0:restore/PHASE_RUNNING]
+    real2w_test.go:165: release machine mch_e452bec4d17329f8d42e (paylane-it-tw-2-v22) ran on worker-1
+    real2w_test.go:166: rehearse machine mch_36387ddd990854b5ef91 (paylane-it-rehearse-tw-3-v23) ran on worker-1
+    real2w_test.go:166: rehearse machine mch_5084e3e957aeb8833b11 (paylane-it-rehearse-tw-3-v23-serve) ran on worker-1
+    real2w_test.go:167: release machine mch_d2d676cfb13f1e9157a3 (paylane-it-tw-3-v23) ran on worker-1
+--- PASS: TestRealTwoWorkers (113.07s)
+PASS
+exit 0
+
+=== run 5, 2027-01-01 10:16:42 UTC, two virtax 0.1.30 workers in virtual machines on one physical host, tw/core d41cdd4
+=== RUN   TestRealTwoWorkers
+    real2w_test.go:65: === new machines now go only to worker-0
+    real_test.go:320: [client] Created paylane-it-client-client (mch_380261112a4b1f097686) from 192.168.77.10:5000/paylane:v1
+    real2w_test.go:75: the client: mch_380261112a4b1f097686 runs on worker-0
+    real2w_test.go:78: [tw-1-v1] --- VIRTAX_REHEARSE (192.168.77.10:5000/paylane:v1)
+    real_test.go:320: [tw-1-v1] No live machine yet, so there is no data to rehearse against. Skipping.
+    real2w_test.go:78: [tw-1-v1] --- VIRTAX_REHEARSE: ok in 0s
+    real2w_test.go:78: [tw-1-v1] --- VIRTAX_POINT (192.168.77.10:5000/paylane:v1)
+    real_test.go:320: [tw-1-v1] No live machine yet: nothing to capture. Skipping.
+    real2w_test.go:78: [tw-1-v1] --- VIRTAX_POINT: ok in 1ms
+    real2w_test.go:78: [tw-1-v1] --- VIRTAX_PROMOTE (192.168.77.10:5000/paylane:v1)
+    real_test.go:320: [tw-1-v1] Nothing is live yet: made an empty data disk dsk_81c1ce8c66f509d951c6 for /var/lib/paylane
+    real_test.go:320: [tw-1-v1] Created paylane-it-tw-1-v1 (mch_132a5808c6db7297c18d) from 192.168.77.10:5000/paylane:v1
+    real_test.go:320: [tw-1-v1] Allocated the main port 192.168.77.12:30514
+    real_test.go:320: [tw-1-v1] Main port 192.168.77.12:30514 routes to mch_132a5808c6db7297c18d on worker-0
+    real2w_test.go:78: [tw-1-v1] --- VIRTAX_PROMOTE: ok in 7.091s
+    real2w_test.go:80: v1, live: mch_132a5808c6db7297c18d runs on worker-0
+    real2w_test.go:83: the client gets "PayLane v1, ledger schema 1, 6 payments" through the main port
+    real2w_test.go:91: === new machines now go only to worker-1
+    real2w_test.go:93: [tw-2-v22] --- VIRTAX_REHEARSE (192.168.77.10:5000/paylane:v2.2)
+    real_test.go:320: [tw-2-v22] Captured point pnt_6ea7275bf9ddee09890e of the live machine mch_132a5808c6db7297c18d on worker-0
+    real_test.go:320: [tw-2-v22] Copied the live data disk to dsk_59a6f7640e20b634987d
+    real_test.go:320: [tw-2-v22] Booted mch_90ce4e3f098752640155 on worker-1 from the new version 192.168.77.10:5000/paylane:v2.2 on the sealed network net_7740d785aa9ac80012ae (egress: none), live data at /var/lib/paylane
+    real_test.go:320: [tw-2-v22] Running "paylane migrate" in the new version
+    real_test.go:320: [tw-2-v22] paylane v2.2: ledger at /var/lib/paylane is schema "1", this version wants 2
+        migrated 6 rows to schema 2
+    real_test.go:320: [tw-2-v22] The rehearse command passed (exit code 0)
+    real_test.go:320: [tw-2-v22] Started mch_c80ddca0c65684f12e79 on worker-1 serving the new version on the migrated copy, on the sealed network (egress: none)
+    real_test.go:320: [tw-2-v22] GET /healthz: 200 OK
+    real_test.go:320: [tw-2-v22] GET /receipts: 200 OK
+    real_test.go:320: [tw-2-v22] Dress rehearsal of 192.168.77.10:5000/paylane:v2.2 passed: the migration and 2 requests against a copy of live data
+    real_test.go:320: [tw-2-v22] Removed the rehearsal machine, its disks, the point and the network
+    real2w_test.go:93: [tw-2-v22] --- VIRTAX_REHEARSE: ok in 14.541s
+    real2w_test.go:95: rehearse machine mch_90ce4e3f098752640155 (paylane-it-rehearse-tw-2-v22) ran on worker-1
+    real2w_test.go:95: rehearse machine mch_c80ddca0c65684f12e79 (paylane-it-rehearse-tw-2-v22-serve) ran on worker-1
+    real2w_test.go:97: [tw-2-v22] --- VIRTAX_POINT (192.168.77.10:5000/paylane:v2.2)
+    real_test.go:320: [tw-2-v22] Captured point pnt_a6f0f34842b0323897ac of mch_132a5808c6db7297c18d on worker-0 (version "v1") for rollback
+    real2w_test.go:97: [tw-2-v22] --- VIRTAX_POINT: ok in 443ms
+    real2w_test.go:99: v1, just captured: mch_132a5808c6db7297c18d runs on worker-0
+    real2w_test.go:100: [tw-2-v22] --- VIRTAX_CANARY (192.168.77.10:5000/paylane:v2.2)
+    real_test.go:320: [tw-2-v22] Copied the data disk of the live machine mch_132a5808c6db7297c18d (point pnt_d37aeec78b618a4accab)
+    real_test.go:320: [tw-2-v22] Created paylane-it-tw-2-v22 (mch_05d4a47c4d316b944464) from 192.168.77.10:5000/paylane:v2.2
+    real_test.go:320: [tw-2-v22] Allocated the canary port 192.168.77.12:31296
+    real_test.go:320: [tw-2-v22] Canary port 192.168.77.12:31296 routes to mch_05d4a47c4d316b944464 on worker-1
+    real_test.go:320: [tw-2-v22] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-2-v22] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-2-v22] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-2-v22] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-2-v22] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-2-v22] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-2-v22] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-2-v22] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-2-v22] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-2-v22] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-2-v22] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-2-v22] Canary passed 11 checks over 20s
+    real2w_test.go:100: [tw-2-v22] --- VIRTAX_CANARY: ok in 26.267s
+    real2w_test.go:101: release machine mch_05d4a47c4d316b944464 (paylane-it-tw-2-v22) ran on worker-1
+    real2w_test.go:105: v1, live during the canary: mch_132a5808c6db7297c18d runs on worker-0
+    real2w_test.go:108: [tw-2-v22] --- VIRTAX_PROMOTE (192.168.77.10:5000/paylane:v2.2)
+    real_test.go:320: [tw-2-v22] Main port 192.168.77.12:30514 routes to mch_05d4a47c4d316b944464 on worker-1
+    real_test.go:320: [tw-2-v22] Removed the old machine mch_132a5808c6db7297c18d on worker-0
+    real_test.go:320: [tw-2-v22] Released the canary port 192.168.77.12:31296
+    real2w_test.go:108: [tw-2-v22] --- VIRTAX_PROMOTE: ok in 451ms
+    real2w_test.go:113: v2.2, live: mch_05d4a47c4d316b944464 runs on worker-1
+    real2w_test.go:115: the client gets "PayLane v2.2, ledger schema 2, 6 payments" through the main port
+    real2w_test.go:131: [tw-3-v23] --- VIRTAX_REHEARSE (192.168.77.10:5000/paylane:v2.3)
+    real_test.go:320: [tw-3-v23] Captured point pnt_9a1161da755367e0fcaf of the live machine mch_05d4a47c4d316b944464 on worker-1
+    real_test.go:320: [tw-3-v23] Copied the live data disk to dsk_018337cb7d708d759624
+    real_test.go:320: [tw-3-v23] Booted mch_5ddb917fa01335458505 on worker-1 from the new version 192.168.77.10:5000/paylane:v2.3 on the sealed network net_54ce3b44416eb702771f (egress: none), live data at /var/lib/paylane
+    real_test.go:320: [tw-3-v23] Running "paylane migrate" in the new version
+    real_test.go:320: [tw-3-v23] paylane v2.3: ledger at /var/lib/paylane is schema "2", this version wants 2
+        nothing to migrate
+    real_test.go:320: [tw-3-v23] The rehearse command passed (exit code 0)
+    real_test.go:320: [tw-3-v23] Started mch_5d593b53f6468599496c on worker-1 serving the new version on the migrated copy, on the sealed network (egress: none)
+    real_test.go:320: [tw-3-v23] GET /healthz: 200 OK
+    real_test.go:320: [tw-3-v23] GET /receipts: 200 OK
+    real_test.go:320: [tw-3-v23] Dress rehearsal of 192.168.77.10:5000/paylane:v2.3 passed: the migration and 2 requests against a copy of live data
+    real_test.go:320: [tw-3-v23] Removed the rehearsal machine, its disks, the point and the network
+    real2w_test.go:131: [tw-3-v23] --- VIRTAX_REHEARSE: ok in 14.414s
+    real2w_test.go:131: [tw-3-v23] --- VIRTAX_POINT (192.168.77.10:5000/paylane:v2.3)
+    real_test.go:320: [tw-3-v23] Captured point pnt_0e895af2e35f46f35d95 of mch_05d4a47c4d316b944464 on worker-1 (version "v2.2") for rollback
+    real2w_test.go:131: [tw-3-v23] --- VIRTAX_POINT: ok in 436ms
+    real2w_test.go:133: v2.2, just captured: mch_05d4a47c4d316b944464 runs on worker-1
+    real2w_test.go:134: [tw-3-v23] --- VIRTAX_CANARY (192.168.77.10:5000/paylane:v2.3)
+    real_test.go:320: [tw-3-v23] Copied the data disk of the live machine mch_05d4a47c4d316b944464 (point pnt_1edb46ef296d4d8fec36)
+    real_test.go:320: [tw-3-v23] Created paylane-it-tw-3-v23 (mch_9508bd90127974ea569c) from 192.168.77.10:5000/paylane:v2.3
+    real_test.go:320: [tw-3-v23] Allocated the canary port 192.168.77.12:30909
+    real_test.go:320: [tw-3-v23] Canary port 192.168.77.12:30909 routes to mch_9508bd90127974ea569c on worker-1
+    real_test.go:320: [tw-3-v23] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-3-v23] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-3-v23] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-3-v23] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-3-v23] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-3-v23] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-3-v23] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-3-v23] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-3-v23] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-3-v23] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-3-v23] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-3-v23] Canary passed 11 checks over 20s
+    real2w_test.go:134: [tw-3-v23] --- VIRTAX_CANARY: ok in 28.033s
+    real2w_test.go:134: [tw-3-v23] --- VIRTAX_PROMOTE (192.168.77.10:5000/paylane:v2.3)
+    real_test.go:320: [tw-3-v23] Main port 192.168.77.12:30514 routes to mch_9508bd90127974ea569c on worker-1
+    real_test.go:320: [tw-3-v23] Removed the old machine mch_05d4a47c4d316b944464 on worker-1
+    real_test.go:320: [tw-3-v23] Released the canary port 192.168.77.12:30909
+    real2w_test.go:134: [tw-3-v23] --- VIRTAX_PROMOTE: ok in 441ms
+    real2w_test.go:136: v2.3, live: mch_9508bd90127974ea569c runs on worker-1
+    real2w_test.go:137: the client gets "PayLane v2.3, ledger schema 2, 7 payments" through the main port
+    real2w_test.go:144: === new machines now go only to worker-0
+    real2w_test.go:145: [tw-3-v23] --- VIRTAX_ROLLBACK (192.168.77.10:5000/paylane:v2.3)
+    real_test.go:320: [tw-3-v23] Started mch_c32d41d9c523539f7d82 on worker-0 from point pnt_0e895af2e35f46f35d95 in 903ms (disk copy, create, until running)
+    real_test.go:320: [tw-3-v23] Routed the main port to it in 6ms
+    real_test.go:320: [tw-3-v23] Restored point pnt_0e895af2e35f46f35d95 as mch_c32d41d9c523539f7d82 on worker-0 and routed the main port to it in 916ms
+    real_test.go:320: [tw-3-v23] Removed the new machine mch_9508bd90127974ea569c on worker-1
+    real2w_test.go:145: [tw-3-v23] --- VIRTAX_ROLLBACK: ok in 1.162s
+    real2w_test.go:153: v2.2, restored: mch_c32d41d9c523539f7d82 runs on worker-0
+    real2w_test.go:154: restore machine mch_c32d41d9c523539f7d82 (paylane-it-restore-tw-3-v23) ran on worker-0
+    real2w_test.go:156: the client gets "PayLane v2.2, ledger schema 2, 7 payments" through the main port
+    real2w_test.go:160: restored v2.2 on worker-0 from a point captured on worker-1 in 1.162s (stage time)
+    real2w_test.go:161: machines of paylane-it: map[mch_c32d41d9c523539f7d82:restore/PHASE_RUNNING]
+    real2w_test.go:165: release machine mch_05d4a47c4d316b944464 (paylane-it-tw-2-v22) ran on worker-1
+    real2w_test.go:166: rehearse machine mch_5ddb917fa01335458505 (paylane-it-rehearse-tw-3-v23) ran on worker-1
+    real2w_test.go:166: rehearse machine mch_5d593b53f6468599496c (paylane-it-rehearse-tw-3-v23-serve) ran on worker-1
+    real2w_test.go:167: release machine mch_9508bd90127974ea569c (paylane-it-tw-3-v23) ran on worker-1
+--- PASS: TestRealTwoWorkers (109.57s)
+PASS
+
+(The series on d41cdd4 was stopped after run 5, because tw/core got one more commit. The full set ran on it, below. The exit line of run 5 was lost when the loop was stopped.)
+
+=== run 6, 2027-01-01 10:18:43 UTC, two virtax 0.1.30 workers in virtual machines on one physical host, tw/core 2c52726
+=== RUN   TestRealTwoWorkers
+    real2w_test.go:65: === new machines now go only to worker-0
+    real_test.go:320: [client] Created paylane-it-client-client (mch_e3ae5ff0f3a6304949c7) from 192.168.77.10:5000/paylane:v1
+    real2w_test.go:75: the client: mch_e3ae5ff0f3a6304949c7 runs on worker-0
+    real2w_test.go:78: [tw-1-v1] --- VIRTAX_REHEARSE (192.168.77.10:5000/paylane:v1)
+    real_test.go:320: [tw-1-v1] No live machine yet, so there is no data to rehearse against. Skipping.
+    real2w_test.go:78: [tw-1-v1] --- VIRTAX_REHEARSE: ok in 1ms
+    real2w_test.go:78: [tw-1-v1] --- VIRTAX_POINT (192.168.77.10:5000/paylane:v1)
+    real_test.go:320: [tw-1-v1] No live machine yet: nothing to capture. Skipping.
+    real2w_test.go:78: [tw-1-v1] --- VIRTAX_POINT: ok in 1ms
+    real2w_test.go:78: [tw-1-v1] --- VIRTAX_PROMOTE (192.168.77.10:5000/paylane:v1)
+    real_test.go:320: [tw-1-v1] Nothing is live yet: made an empty data disk dsk_eaeaba0ec38219e2028e for /var/lib/paylane
+    real_test.go:320: [tw-1-v1] Created paylane-it-tw-1-v1 (mch_296f3c5f71b22c1640a5) from 192.168.77.10:5000/paylane:v1
+    real_test.go:320: [tw-1-v1] Allocated the main port 192.168.77.12:32763
+    real_test.go:320: [tw-1-v1] Main port 192.168.77.12:32763 routes to mch_296f3c5f71b22c1640a5 on worker-0
+    real2w_test.go:78: [tw-1-v1] --- VIRTAX_PROMOTE: ok in 7.864s
+    real2w_test.go:80: v1, live: mch_296f3c5f71b22c1640a5 runs on worker-0
+    real2w_test.go:83: the client gets "PayLane v1, ledger schema 1, 6 payments" through the main port
+    real2w_test.go:91: === new machines now go only to worker-1
+    real2w_test.go:93: [tw-2-v22] --- VIRTAX_REHEARSE (192.168.77.10:5000/paylane:v2.2)
+    real_test.go:320: [tw-2-v22] Captured point pnt_30c14f9fa292a83d1776 of the live machine mch_296f3c5f71b22c1640a5 on worker-0
+    real_test.go:320: [tw-2-v22] Copied the live data disk to dsk_0ad91582950b91fe5091
+    real_test.go:320: [tw-2-v22] Booted mch_37176e05fdb544645ef4 on worker-1 from the new version 192.168.77.10:5000/paylane:v2.2 on the sealed network net_7f95049519b35f31c604 (egress: none), live data at /var/lib/paylane
+    real_test.go:320: [tw-2-v22] Running "paylane migrate" in the new version
+    real_test.go:320: [tw-2-v22] paylane v2.2: ledger at /var/lib/paylane is schema "1", this version wants 2
+        migrated 6 rows to schema 2
+    real_test.go:320: [tw-2-v22] The rehearse command passed (exit code 0)
+    real_test.go:320: [tw-2-v22] Started mch_0de1b76bc6e6ff399428 on worker-1 serving the new version on the migrated copy, on the sealed network (egress: none)
+    real_test.go:320: [tw-2-v22] GET /healthz: 200 OK
+    real_test.go:320: [tw-2-v22] GET /receipts: 200 OK
+    real_test.go:320: [tw-2-v22] Dress rehearsal of 192.168.77.10:5000/paylane:v2.2 passed: the migration and 2 requests against a copy of live data
+    real_test.go:320: [tw-2-v22] Removed the rehearsal machine, its disks, the point and the network
+    real2w_test.go:93: [tw-2-v22] --- VIRTAX_REHEARSE: ok in 12.492s
+    real2w_test.go:95: rehearse machine mch_37176e05fdb544645ef4 (paylane-it-rehearse-tw-2-v22) ran on worker-1
+    real2w_test.go:95: rehearse machine mch_0de1b76bc6e6ff399428 (paylane-it-rehearse-tw-2-v22-serve) ran on worker-1
+    real2w_test.go:97: [tw-2-v22] --- VIRTAX_POINT (192.168.77.10:5000/paylane:v2.2)
+    real_test.go:320: [tw-2-v22] Captured point pnt_39e3a53d7732138868d9 of mch_296f3c5f71b22c1640a5 on worker-0 (version "v1") for rollback
+    real2w_test.go:97: [tw-2-v22] --- VIRTAX_POINT: ok in 434ms
+    real2w_test.go:99: v1, just captured: mch_296f3c5f71b22c1640a5 runs on worker-0
+    real2w_test.go:100: [tw-2-v22] --- VIRTAX_CANARY (192.168.77.10:5000/paylane:v2.2)
+    real_test.go:320: [tw-2-v22] Copied the data disk of the live machine mch_296f3c5f71b22c1640a5 (point pnt_de741e6ffe65e0edac08)
+    real_test.go:320: [tw-2-v22] Created paylane-it-tw-2-v22 (mch_7a6a4cdd8b511f06396a) from 192.168.77.10:5000/paylane:v2.2
+    real_test.go:320: [tw-2-v22] Allocated the canary port 192.168.77.12:30513
+    real_test.go:320: [tw-2-v22] Canary port 192.168.77.12:30513 routes to mch_7a6a4cdd8b511f06396a on worker-1
+    real_test.go:320: [tw-2-v22] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-2-v22] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-2-v22] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-2-v22] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-2-v22] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-2-v22] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-2-v22] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-2-v22] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-2-v22] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-2-v22] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-2-v22] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-2-v22] Canary passed 11 checks over 20s
+    real2w_test.go:100: [tw-2-v22] --- VIRTAX_CANARY: ok in 27.315s
+    real2w_test.go:101: release machine mch_7a6a4cdd8b511f06396a (paylane-it-tw-2-v22) ran on worker-1
+    real2w_test.go:105: v1, live during the canary: mch_296f3c5f71b22c1640a5 runs on worker-0
+    real2w_test.go:108: [tw-2-v22] --- VIRTAX_PROMOTE (192.168.77.10:5000/paylane:v2.2)
+    real_test.go:320: [tw-2-v22] Main port 192.168.77.12:32763 routes to mch_7a6a4cdd8b511f06396a on worker-1
+    real_test.go:320: [tw-2-v22] Removed the old machine mch_296f3c5f71b22c1640a5 on worker-0
+    real_test.go:320: [tw-2-v22] Released the canary port 192.168.77.12:30513
+    real2w_test.go:108: [tw-2-v22] --- VIRTAX_PROMOTE: ok in 450ms
+    real2w_test.go:113: v2.2, live: mch_7a6a4cdd8b511f06396a runs on worker-1
+    real2w_test.go:115: the client gets "PayLane v2.2, ledger schema 2, 6 payments" through the main port
+    real2w_test.go:131: [tw-3-v23] --- VIRTAX_REHEARSE (192.168.77.10:5000/paylane:v2.3)
+    real_test.go:320: [tw-3-v23] Captured point pnt_9ee925e86e245c1a62d3 of the live machine mch_7a6a4cdd8b511f06396a on worker-1
+    real_test.go:320: [tw-3-v23] Copied the live data disk to dsk_25a7b72f9b8e03989693
+    real_test.go:320: [tw-3-v23] Booted mch_bd0bd3fa578258e1a90f on worker-1 from the new version 192.168.77.10:5000/paylane:v2.3 on the sealed network net_fd4c1f0c9758eb3cb51d (egress: none), live data at /var/lib/paylane
+    real_test.go:320: [tw-3-v23] Running "paylane migrate" in the new version
+    real_test.go:320: [tw-3-v23] paylane v2.3: ledger at /var/lib/paylane is schema "2", this version wants 2
+        nothing to migrate
+    real_test.go:320: [tw-3-v23] The rehearse command passed (exit code 0)
+    real_test.go:320: [tw-3-v23] Started mch_a5d94fdce6c0e9c2dccc on worker-1 serving the new version on the migrated copy, on the sealed network (egress: none)
+    real_test.go:320: [tw-3-v23] GET /healthz: 200 OK
+    real_test.go:320: [tw-3-v23] GET /receipts: 200 OK
+    real_test.go:320: [tw-3-v23] Dress rehearsal of 192.168.77.10:5000/paylane:v2.3 passed: the migration and 2 requests against a copy of live data
+    real_test.go:320: [tw-3-v23] Removed the rehearsal machine, its disks, the point and the network
+    real2w_test.go:131: [tw-3-v23] --- VIRTAX_REHEARSE: ok in 14.634s
+    real2w_test.go:131: [tw-3-v23] --- VIRTAX_POINT (192.168.77.10:5000/paylane:v2.3)
+    real_test.go:320: [tw-3-v23] Captured point pnt_d18a6a539f071f6a56d9 of mch_7a6a4cdd8b511f06396a on worker-1 (version "v2.2") for rollback
+    real2w_test.go:131: [tw-3-v23] --- VIRTAX_POINT: ok in 522ms
+    real2w_test.go:133: v2.2, just captured: mch_7a6a4cdd8b511f06396a runs on worker-1
+    real2w_test.go:134: [tw-3-v23] --- VIRTAX_CANARY (192.168.77.10:5000/paylane:v2.3)
+    real_test.go:320: [tw-3-v23] Copied the data disk of the live machine mch_7a6a4cdd8b511f06396a (point pnt_e0e15da168d52d78d6d5)
+    real_test.go:320: [tw-3-v23] Created paylane-it-tw-3-v23 (mch_5714114967892ec96435) from 192.168.77.10:5000/paylane:v2.3
+    real_test.go:320: [tw-3-v23] Allocated the canary port 192.168.77.12:32012
+    real_test.go:320: [tw-3-v23] Canary port 192.168.77.12:32012 routes to mch_5714114967892ec96435 on worker-1
+    real_test.go:320: [tw-3-v23] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-3-v23] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-3-v23] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-3-v23] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-3-v23] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-3-v23] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-3-v23] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-3-v23] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-3-v23] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-3-v23] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-3-v23] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-3-v23] Canary passed 11 checks over 20s
+    real2w_test.go:134: [tw-3-v23] --- VIRTAX_CANARY: ok in 27.67s
+    real2w_test.go:134: [tw-3-v23] --- VIRTAX_PROMOTE (192.168.77.10:5000/paylane:v2.3)
+    real_test.go:320: [tw-3-v23] Main port 192.168.77.12:32763 routes to mch_5714114967892ec96435 on worker-1
+    real_test.go:320: [tw-3-v23] Removed the old machine mch_7a6a4cdd8b511f06396a on worker-1
+    real_test.go:320: [tw-3-v23] Released the canary port 192.168.77.12:32012
+    real2w_test.go:134: [tw-3-v23] --- VIRTAX_PROMOTE: ok in 420ms
+    real2w_test.go:136: v2.3, live: mch_5714114967892ec96435 runs on worker-1
+    real2w_test.go:137: the client gets "PayLane v2.3, ledger schema 2, 7 payments" through the main port
+    real2w_test.go:144: === new machines now go only to worker-0
+    real2w_test.go:145: [tw-3-v23] --- VIRTAX_ROLLBACK (192.168.77.10:5000/paylane:v2.3)
+    real_test.go:320: [tw-3-v23] Started mch_e84e39ec820f5a89a9ef on worker-0 from point pnt_d18a6a539f071f6a56d9 in 861ms (disk copy, create, until running)
+    real_test.go:320: [tw-3-v23] Routed the main port to it in 7ms
+    real_test.go:320: [tw-3-v23] Restored point pnt_d18a6a539f071f6a56d9 as mch_e84e39ec820f5a89a9ef on worker-0 and routed the main port to it in 883ms
+    real_test.go:320: [tw-3-v23] Removed the new machine mch_5714114967892ec96435 on worker-1
+    real2w_test.go:145: [tw-3-v23] --- VIRTAX_ROLLBACK: ok in 1.127s
+    real2w_test.go:153: v2.2, restored: mch_e84e39ec820f5a89a9ef runs on worker-0
+    real2w_test.go:154: restore machine mch_e84e39ec820f5a89a9ef (paylane-it-restore-tw-3-v23) ran on worker-0
+    real2w_test.go:156: the client gets "PayLane v2.2, ledger schema 2, 7 payments" through the main port
+    real2w_test.go:160: restored v2.2 on worker-0 from a point captured on worker-1 in 1.127s (stage time)
+    real2w_test.go:161: machines of paylane-it: map[mch_e84e39ec820f5a89a9ef:restore/PHASE_RUNNING]
+    real2w_test.go:165: release machine mch_7a6a4cdd8b511f06396a (paylane-it-tw-2-v22) ran on worker-1
+    real2w_test.go:166: rehearse machine mch_bd0bd3fa578258e1a90f (paylane-it-rehearse-tw-3-v23) ran on worker-1
+    real2w_test.go:166: rehearse machine mch_a5d94fdce6c0e9c2dccc (paylane-it-rehearse-tw-3-v23-serve) ran on worker-1
+    real2w_test.go:167: release machine mch_5714114967892ec96435 (paylane-it-tw-3-v23) ran on worker-1
+--- PASS: TestRealTwoWorkers (108.93s)
+PASS
+exit 0
+=== run 7, 2027-01-01 10:20:32 UTC, two virtax 0.1.30 workers in virtual machines on one physical host, tw/core 2c52726
+=== RUN   TestRealTwoWorkers
+    real2w_test.go:65: === new machines now go only to worker-0
+    real_test.go:320: [client] Created paylane-it-client-client (mch_66fd262206efb6ea4af1) from 192.168.77.10:5000/paylane:v1
+    real2w_test.go:75: the client: mch_66fd262206efb6ea4af1 runs on worker-0
+    real2w_test.go:78: [tw-1-v1] --- VIRTAX_REHEARSE (192.168.77.10:5000/paylane:v1)
+    real_test.go:320: [tw-1-v1] No live machine yet, so there is no data to rehearse against. Skipping.
+    real2w_test.go:78: [tw-1-v1] --- VIRTAX_REHEARSE: ok in 1ms
+    real2w_test.go:78: [tw-1-v1] --- VIRTAX_POINT (192.168.77.10:5000/paylane:v1)
+    real_test.go:320: [tw-1-v1] No live machine yet: nothing to capture. Skipping.
+    real2w_test.go:78: [tw-1-v1] --- VIRTAX_POINT: ok in 1ms
+    real2w_test.go:78: [tw-1-v1] --- VIRTAX_PROMOTE (192.168.77.10:5000/paylane:v1)
+    real_test.go:320: [tw-1-v1] Nothing is live yet: made an empty data disk dsk_e4139828808f6739c104 for /var/lib/paylane
+    real_test.go:320: [tw-1-v1] Created paylane-it-tw-1-v1 (mch_3540a247f406b78028b9) from 192.168.77.10:5000/paylane:v1
+    real_test.go:320: [tw-1-v1] Allocated the main port 192.168.77.12:32453
+    real_test.go:320: [tw-1-v1] Main port 192.168.77.12:32453 routes to mch_3540a247f406b78028b9 on worker-0
+    real2w_test.go:78: [tw-1-v1] --- VIRTAX_PROMOTE: ok in 7.092s
+    real2w_test.go:80: v1, live: mch_3540a247f406b78028b9 runs on worker-0
+    real2w_test.go:83: the client gets "PayLane v1, ledger schema 1, 6 payments" through the main port
+    real2w_test.go:91: === new machines now go only to worker-1
+    real2w_test.go:93: [tw-2-v22] --- VIRTAX_REHEARSE (192.168.77.10:5000/paylane:v2.2)
+    real_test.go:320: [tw-2-v22] Captured point pnt_7a06fb96817b7ce2f8cd of the live machine mch_3540a247f406b78028b9 on worker-0
+    real_test.go:320: [tw-2-v22] Copied the live data disk to dsk_c3cdb48726246eee7093
+    real_test.go:320: [tw-2-v22] Booted mch_1f653ed1681013006328 on worker-1 from the new version 192.168.77.10:5000/paylane:v2.2 on the sealed network net_f584e0f342b888919f00 (egress: none), live data at /var/lib/paylane
+    real_test.go:320: [tw-2-v22] Running "paylane migrate" in the new version
+    real_test.go:320: [tw-2-v22] paylane v2.2: ledger at /var/lib/paylane is schema "1", this version wants 2
+        migrated 6 rows to schema 2
+    real_test.go:320: [tw-2-v22] The rehearse command passed (exit code 0)
+    real_test.go:320: [tw-2-v22] Started mch_747d27d5a4ec35d05ef8 on worker-1 serving the new version on the migrated copy, on the sealed network (egress: none)
+    real_test.go:320: [tw-2-v22] GET /healthz: 200 OK
+    real_test.go:320: [tw-2-v22] GET /receipts: 200 OK
+    real_test.go:320: [tw-2-v22] Dress rehearsal of 192.168.77.10:5000/paylane:v2.2 passed: the migration and 2 requests against a copy of live data
+    real_test.go:320: [tw-2-v22] Removed the rehearsal machine, its disks, the point and the network
+    real2w_test.go:93: [tw-2-v22] --- VIRTAX_REHEARSE: ok in 14.058s
+    real2w_test.go:95: rehearse machine mch_1f653ed1681013006328 (paylane-it-rehearse-tw-2-v22) ran on worker-1
+    real2w_test.go:95: rehearse machine mch_747d27d5a4ec35d05ef8 (paylane-it-rehearse-tw-2-v22-serve) ran on worker-1
+    real2w_test.go:97: [tw-2-v22] --- VIRTAX_POINT (192.168.77.10:5000/paylane:v2.2)
+    real_test.go:320: [tw-2-v22] Captured point pnt_a70c761bf054f76f9e93 of mch_3540a247f406b78028b9 on worker-0 (version "v1") for rollback
+    real2w_test.go:97: [tw-2-v22] --- VIRTAX_POINT: ok in 503ms
+    real2w_test.go:99: v1, just captured: mch_3540a247f406b78028b9 runs on worker-0
+    real2w_test.go:100: [tw-2-v22] --- VIRTAX_CANARY (192.168.77.10:5000/paylane:v2.2)
+    real_test.go:320: [tw-2-v22] Copied the data disk of the live machine mch_3540a247f406b78028b9 (point pnt_fbb3b6246e67475c3924)
+    real_test.go:320: [tw-2-v22] Created paylane-it-tw-2-v22 (mch_aa2de0c0f27999710ab9) from 192.168.77.10:5000/paylane:v2.2
+    real_test.go:320: [tw-2-v22] Allocated the canary port 192.168.77.12:32479
+    real_test.go:320: [tw-2-v22] Canary port 192.168.77.12:32479 routes to mch_aa2de0c0f27999710ab9 on worker-1
+    real_test.go:320: [tw-2-v22] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-2-v22] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-2-v22] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-2-v22] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-2-v22] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-2-v22] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-2-v22] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-2-v22] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-2-v22] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-2-v22] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-2-v22] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-2-v22] Canary passed 11 checks over 20s
+    real2w_test.go:100: [tw-2-v22] --- VIRTAX_CANARY: ok in 26.975s
+    real2w_test.go:101: release machine mch_aa2de0c0f27999710ab9 (paylane-it-tw-2-v22) ran on worker-1
+    real2w_test.go:105: v1, live during the canary: mch_3540a247f406b78028b9 runs on worker-0
+    real2w_test.go:108: [tw-2-v22] --- VIRTAX_PROMOTE (192.168.77.10:5000/paylane:v2.2)
+    real_test.go:320: [tw-2-v22] Main port 192.168.77.12:32453 routes to mch_aa2de0c0f27999710ab9 on worker-1
+    real_test.go:320: [tw-2-v22] Removed the old machine mch_3540a247f406b78028b9 on worker-0
+    real_test.go:320: [tw-2-v22] Released the canary port 192.168.77.12:32479
+    real2w_test.go:108: [tw-2-v22] --- VIRTAX_PROMOTE: ok in 428ms
+    real2w_test.go:113: v2.2, live: mch_aa2de0c0f27999710ab9 runs on worker-1
+    real2w_test.go:115: the client gets "PayLane v2.2, ledger schema 2, 6 payments" through the main port
+    real2w_test.go:131: [tw-3-v23] --- VIRTAX_REHEARSE (192.168.77.10:5000/paylane:v2.3)
+    real_test.go:320: [tw-3-v23] Captured point pnt_9b46cc07d7c93a9f4710 of the live machine mch_aa2de0c0f27999710ab9 on worker-1
+    real_test.go:320: [tw-3-v23] Copied the live data disk to dsk_af03c97d6450f49f2574
+    real_test.go:320: [tw-3-v23] Booted mch_3e5681f66f320fbcb210 on worker-1 from the new version 192.168.77.10:5000/paylane:v2.3 on the sealed network net_5df84ba8f10c06446b4d (egress: none), live data at /var/lib/paylane
+    real_test.go:320: [tw-3-v23] Running "paylane migrate" in the new version
+    real_test.go:320: [tw-3-v23] paylane v2.3: ledger at /var/lib/paylane is schema "2", this version wants 2
+        nothing to migrate
+    real_test.go:320: [tw-3-v23] The rehearse command passed (exit code 0)
+    real_test.go:320: [tw-3-v23] Started mch_2939343eff419eff885a on worker-1 serving the new version on the migrated copy, on the sealed network (egress: none)
+    real_test.go:320: [tw-3-v23] GET /healthz: 200 OK
+    real_test.go:320: [tw-3-v23] GET /receipts: 200 OK
+    real_test.go:320: [tw-3-v23] Dress rehearsal of 192.168.77.10:5000/paylane:v2.3 passed: the migration and 2 requests against a copy of live data
+    real_test.go:320: [tw-3-v23] Removed the rehearsal machine, its disks, the point and the network
+    real2w_test.go:131: [tw-3-v23] --- VIRTAX_REHEARSE: ok in 14.436s
+    real2w_test.go:131: [tw-3-v23] --- VIRTAX_POINT (192.168.77.10:5000/paylane:v2.3)
+    real_test.go:320: [tw-3-v23] Captured point pnt_69ae4ff2eb7b5898cf0e of mch_aa2de0c0f27999710ab9 on worker-1 (version "v2.2") for rollback
+    real2w_test.go:131: [tw-3-v23] --- VIRTAX_POINT: ok in 415ms
+    real2w_test.go:133: v2.2, just captured: mch_aa2de0c0f27999710ab9 runs on worker-1
+    real2w_test.go:134: [tw-3-v23] --- VIRTAX_CANARY (192.168.77.10:5000/paylane:v2.3)
+    real_test.go:320: [tw-3-v23] Copied the data disk of the live machine mch_aa2de0c0f27999710ab9 (point pnt_baf6b89ccb81a31a9c94)
+    real_test.go:320: [tw-3-v23] Created paylane-it-tw-3-v23 (mch_89a34a141b0585ea1c44) from 192.168.77.10:5000/paylane:v2.3
+    real_test.go:320: [tw-3-v23] Allocated the canary port 192.168.77.12:32731
+    real_test.go:320: [tw-3-v23] Canary port 192.168.77.12:32731 routes to mch_89a34a141b0585ea1c44 on worker-1
+    real_test.go:320: [tw-3-v23] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-3-v23] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-3-v23] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-3-v23] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-3-v23] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-3-v23] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-3-v23] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-3-v23] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-3-v23] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-3-v23] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-3-v23] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-3-v23] Canary passed 11 checks over 20s
+    real2w_test.go:134: [tw-3-v23] --- VIRTAX_CANARY: ok in 28.862s
+    real2w_test.go:134: [tw-3-v23] --- VIRTAX_PROMOTE (192.168.77.10:5000/paylane:v2.3)
+    real_test.go:320: [tw-3-v23] Main port 192.168.77.12:32453 routes to mch_89a34a141b0585ea1c44 on worker-1
+    real_test.go:320: [tw-3-v23] Removed the old machine mch_aa2de0c0f27999710ab9 on worker-1
+    real_test.go:320: [tw-3-v23] Released the canary port 192.168.77.12:32731
+    real2w_test.go:134: [tw-3-v23] --- VIRTAX_PROMOTE: ok in 444ms
+    real2w_test.go:136: v2.3, live: mch_89a34a141b0585ea1c44 runs on worker-1
+    real2w_test.go:137: the client gets "PayLane v2.3, ledger schema 2, 7 payments" through the main port
+    real2w_test.go:144: === new machines now go only to worker-0
+    real2w_test.go:145: [tw-3-v23] --- VIRTAX_ROLLBACK (192.168.77.10:5000/paylane:v2.3)
+    real_test.go:320: [tw-3-v23] Started mch_3eba6e4f630a6acf9f47 on worker-0 from point pnt_69ae4ff2eb7b5898cf0e in 788ms (disk copy, create, until running)
+    real_test.go:320: [tw-3-v23] Routed the main port to it in 7ms
+    real_test.go:320: [tw-3-v23] Restored point pnt_69ae4ff2eb7b5898cf0e as mch_3eba6e4f630a6acf9f47 on worker-0 and routed the main port to it in 800ms
+    real_test.go:320: [tw-3-v23] Removed the new machine mch_89a34a141b0585ea1c44 on worker-1
+    real2w_test.go:145: [tw-3-v23] --- VIRTAX_ROLLBACK: ok in 1.068s
+    real2w_test.go:153: v2.2, restored: mch_3eba6e4f630a6acf9f47 runs on worker-0
+    real2w_test.go:154: restore machine mch_3eba6e4f630a6acf9f47 (paylane-it-restore-tw-3-v23) ran on worker-0
+    real2w_test.go:156: the client gets "PayLane v2.2, ledger schema 2, 7 payments" through the main port
+    real2w_test.go:160: restored v2.2 on worker-0 from a point captured on worker-1 in 1.068s (stage time)
+    real2w_test.go:161: machines of paylane-it: map[mch_3eba6e4f630a6acf9f47:restore/PHASE_RUNNING]
+    real2w_test.go:165: release machine mch_aa2de0c0f27999710ab9 (paylane-it-tw-2-v22) ran on worker-1
+    real2w_test.go:166: rehearse machine mch_3e5681f66f320fbcb210 (paylane-it-rehearse-tw-3-v23) ran on worker-1
+    real2w_test.go:166: rehearse machine mch_2939343eff419eff885a (paylane-it-rehearse-tw-3-v23-serve) ran on worker-1
+    real2w_test.go:167: release machine mch_89a34a141b0585ea1c44 (paylane-it-tw-3-v23) ran on worker-1
+--- PASS: TestRealTwoWorkers (110.42s)
+PASS
+exit 0
+=== run 8, 2027-01-01 10:22:22 UTC, two virtax 0.1.30 workers in virtual machines on one physical host, tw/core 2c52726
+=== RUN   TestRealTwoWorkers
+    real2w_test.go:65: === new machines now go only to worker-0
+    real_test.go:320: [client] Created paylane-it-client-client (mch_177b7a6e7eb9c755a9a4) from 192.168.77.10:5000/paylane:v1
+    real2w_test.go:75: the client: mch_177b7a6e7eb9c755a9a4 runs on worker-0
+    real2w_test.go:78: [tw-1-v1] --- VIRTAX_REHEARSE (192.168.77.10:5000/paylane:v1)
+    real_test.go:320: [tw-1-v1] No live machine yet, so there is no data to rehearse against. Skipping.
+    real2w_test.go:78: [tw-1-v1] --- VIRTAX_REHEARSE: ok in 1ms
+    real2w_test.go:78: [tw-1-v1] --- VIRTAX_POINT (192.168.77.10:5000/paylane:v1)
+    real_test.go:320: [tw-1-v1] No live machine yet: nothing to capture. Skipping.
+    real2w_test.go:78: [tw-1-v1] --- VIRTAX_POINT: ok in 1ms
+    real2w_test.go:78: [tw-1-v1] --- VIRTAX_PROMOTE (192.168.77.10:5000/paylane:v1)
+    real_test.go:320: [tw-1-v1] Nothing is live yet: made an empty data disk dsk_19bcf0c64f9d2f43d84a for /var/lib/paylane
+    real_test.go:320: [tw-1-v1] Created paylane-it-tw-1-v1 (mch_e455f484e01f6fc12a2d) from 192.168.77.10:5000/paylane:v1
+    real_test.go:320: [tw-1-v1] Allocated the main port 192.168.77.12:30088
+    real_test.go:320: [tw-1-v1] Main port 192.168.77.12:30088 routes to mch_e455f484e01f6fc12a2d on worker-0
+    real2w_test.go:78: [tw-1-v1] --- VIRTAX_PROMOTE: ok in 6.373s
+    real2w_test.go:80: v1, live: mch_e455f484e01f6fc12a2d runs on worker-0
+    real2w_test.go:83: the client gets "PayLane v1, ledger schema 1, 6 payments" through the main port
+    real2w_test.go:91: === new machines now go only to worker-1
+    real2w_test.go:93: [tw-2-v22] --- VIRTAX_REHEARSE (192.168.77.10:5000/paylane:v2.2)
+    real_test.go:320: [tw-2-v22] Captured point pnt_342205493e5b3537f2bc of the live machine mch_e455f484e01f6fc12a2d on worker-0
+    real_test.go:320: [tw-2-v22] Copied the live data disk to dsk_25a0cfb112d143e08698
+    real_test.go:320: [tw-2-v22] Booted mch_e0d8957c59648da3fc31 on worker-1 from the new version 192.168.77.10:5000/paylane:v2.2 on the sealed network net_1771385091c0351bcb84 (egress: none), live data at /var/lib/paylane
+    real_test.go:320: [tw-2-v22] Running "paylane migrate" in the new version
+    real_test.go:320: [tw-2-v22] paylane v2.2: ledger at /var/lib/paylane is schema "1", this version wants 2
+        migrated 6 rows to schema 2
+    real_test.go:320: [tw-2-v22] The rehearse command passed (exit code 0)
+    real_test.go:320: [tw-2-v22] Started mch_5786a1af66650d547e93 on worker-1 serving the new version on the migrated copy, on the sealed network (egress: none)
+    real_test.go:320: [tw-2-v22] GET /healthz: 200 OK
+    real_test.go:320: [tw-2-v22] GET /receipts: 200 OK
+    real_test.go:320: [tw-2-v22] Dress rehearsal of 192.168.77.10:5000/paylane:v2.2 passed: the migration and 2 requests against a copy of live data
+    real_test.go:320: [tw-2-v22] Removed the rehearsal machine, its disks, the point and the network
+    real2w_test.go:93: [tw-2-v22] --- VIRTAX_REHEARSE: ok in 13.667s
+    real2w_test.go:95: rehearse machine mch_e0d8957c59648da3fc31 (paylane-it-rehearse-tw-2-v22) ran on worker-1
+    real2w_test.go:95: rehearse machine mch_5786a1af66650d547e93 (paylane-it-rehearse-tw-2-v22-serve) ran on worker-1
+    real2w_test.go:97: [tw-2-v22] --- VIRTAX_POINT (192.168.77.10:5000/paylane:v2.2)
+    real_test.go:320: [tw-2-v22] Captured point pnt_4cd02d1bedf2096c4ee6 of mch_e455f484e01f6fc12a2d on worker-0 (version "v1") for rollback
+    real2w_test.go:97: [tw-2-v22] --- VIRTAX_POINT: ok in 448ms
+    real2w_test.go:99: v1, just captured: mch_e455f484e01f6fc12a2d runs on worker-0
+    real2w_test.go:100: [tw-2-v22] --- VIRTAX_CANARY (192.168.77.10:5000/paylane:v2.2)
+    real_test.go:320: [tw-2-v22] Copied the data disk of the live machine mch_e455f484e01f6fc12a2d (point pnt_51e370f559306efa0cf9)
+    real_test.go:320: [tw-2-v22] Created paylane-it-tw-2-v22 (mch_317e61240a5d40092328) from 192.168.77.10:5000/paylane:v2.2
+    real_test.go:320: [tw-2-v22] Allocated the canary port 192.168.77.12:30108
+    real_test.go:320: [tw-2-v22] Canary port 192.168.77.12:30108 routes to mch_317e61240a5d40092328 on worker-1
+    real_test.go:320: [tw-2-v22] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-2-v22] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-2-v22] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-2-v22] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-2-v22] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-2-v22] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-2-v22] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-2-v22] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-2-v22] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-2-v22] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-2-v22] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-2-v22] Canary passed 11 checks over 20s
+    real2w_test.go:100: [tw-2-v22] --- VIRTAX_CANARY: ok in 27.341s
+    real2w_test.go:101: release machine mch_317e61240a5d40092328 (paylane-it-tw-2-v22) ran on worker-1
+    real2w_test.go:105: v1, live during the canary: mch_e455f484e01f6fc12a2d runs on worker-0
+    real2w_test.go:108: [tw-2-v22] --- VIRTAX_PROMOTE (192.168.77.10:5000/paylane:v2.2)
+    real_test.go:320: [tw-2-v22] Main port 192.168.77.12:30088 routes to mch_317e61240a5d40092328 on worker-1
+    real_test.go:320: [tw-2-v22] Removed the old machine mch_e455f484e01f6fc12a2d on worker-0
+    real_test.go:320: [tw-2-v22] Released the canary port 192.168.77.12:30108
+    real2w_test.go:108: [tw-2-v22] --- VIRTAX_PROMOTE: ok in 431ms
+    real2w_test.go:113: v2.2, live: mch_317e61240a5d40092328 runs on worker-1
+    real2w_test.go:115: the client gets "PayLane v2.2, ledger schema 2, 6 payments" through the main port
+    real2w_test.go:131: [tw-3-v23] --- VIRTAX_REHEARSE (192.168.77.10:5000/paylane:v2.3)
+    real_test.go:320: [tw-3-v23] Captured point pnt_12dd7609ea4d439f8c2c of the live machine mch_317e61240a5d40092328 on worker-1
+    real_test.go:320: [tw-3-v23] Copied the live data disk to dsk_301fd07cb301511d0a66
+    real_test.go:320: [tw-3-v23] Booted mch_d67a242883f3ebd15533 on worker-1 from the new version 192.168.77.10:5000/paylane:v2.3 on the sealed network net_e9adb6e914efe2310256 (egress: none), live data at /var/lib/paylane
+    real_test.go:320: [tw-3-v23] Running "paylane migrate" in the new version
+    real_test.go:320: [tw-3-v23] paylane v2.3: ledger at /var/lib/paylane is schema "2", this version wants 2
+        nothing to migrate
+    real_test.go:320: [tw-3-v23] The rehearse command passed (exit code 0)
+    real_test.go:320: [tw-3-v23] Started mch_c88de6e462b985fc2654 on worker-1 serving the new version on the migrated copy, on the sealed network (egress: none)
+    real_test.go:320: [tw-3-v23] GET /healthz: 200 OK
+    real_test.go:320: [tw-3-v23] GET /receipts: 200 OK
+    real_test.go:320: [tw-3-v23] Dress rehearsal of 192.168.77.10:5000/paylane:v2.3 passed: the migration and 2 requests against a copy of live data
+    real_test.go:320: [tw-3-v23] Removed the rehearsal machine, its disks, the point and the network
+    real2w_test.go:131: [tw-3-v23] --- VIRTAX_REHEARSE: ok in 14.448s
+    real2w_test.go:131: [tw-3-v23] --- VIRTAX_POINT (192.168.77.10:5000/paylane:v2.3)
+    real_test.go:320: [tw-3-v23] Captured point pnt_6a03047d91c8e7b1915e of mch_317e61240a5d40092328 on worker-1 (version "v2.2") for rollback
+    real2w_test.go:131: [tw-3-v23] --- VIRTAX_POINT: ok in 556ms
+    real2w_test.go:133: v2.2, just captured: mch_317e61240a5d40092328 runs on worker-1
+    real2w_test.go:134: [tw-3-v23] --- VIRTAX_CANARY (192.168.77.10:5000/paylane:v2.3)
+    real_test.go:320: [tw-3-v23] Copied the data disk of the live machine mch_317e61240a5d40092328 (point pnt_5ed7bf5cd6343c0d09a6)
+    real_test.go:320: [tw-3-v23] Created paylane-it-tw-3-v23 (mch_1be2bea3eee302a79d35) from 192.168.77.10:5000/paylane:v2.3
+    real_test.go:320: [tw-3-v23] Allocated the canary port 192.168.77.12:32417
+    real_test.go:320: [tw-3-v23] Canary port 192.168.77.12:32417 routes to mch_1be2bea3eee302a79d35 on worker-1
+    real_test.go:320: [tw-3-v23] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-3-v23] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-3-v23] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-3-v23] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-3-v23] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-3-v23] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-3-v23] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-3-v23] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-3-v23] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-3-v23] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-3-v23] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [tw-3-v23] Canary passed 11 checks over 20s
+    real2w_test.go:134: [tw-3-v23] --- VIRTAX_CANARY: ok in 28.437s
+    real2w_test.go:134: [tw-3-v23] --- VIRTAX_PROMOTE (192.168.77.10:5000/paylane:v2.3)
+    real_test.go:320: [tw-3-v23] Main port 192.168.77.12:30088 routes to mch_1be2bea3eee302a79d35 on worker-1
+    real_test.go:320: [tw-3-v23] Removed the old machine mch_317e61240a5d40092328 on worker-1
+    real_test.go:320: [tw-3-v23] Released the canary port 192.168.77.12:32417
+    real2w_test.go:134: [tw-3-v23] --- VIRTAX_PROMOTE: ok in 494ms
+    real2w_test.go:136: v2.3, live: mch_1be2bea3eee302a79d35 runs on worker-1
+    real2w_test.go:137: the client gets "PayLane v2.3, ledger schema 2, 7 payments" through the main port
+    real2w_test.go:144: === new machines now go only to worker-0
+    real2w_test.go:145: [tw-3-v23] --- VIRTAX_ROLLBACK (192.168.77.10:5000/paylane:v2.3)
+    real_test.go:320: [tw-3-v23] Started mch_f29651dc9ca2937579c6 on worker-0 from point pnt_6a03047d91c8e7b1915e in 952ms (disk copy, create, until running)
+    real_test.go:320: [tw-3-v23] Routed the main port to it in 5ms
+    real_test.go:320: [tw-3-v23] Restored point pnt_6a03047d91c8e7b1915e as mch_f29651dc9ca2937579c6 on worker-0 and routed the main port to it in 965ms
+    real_test.go:320: [tw-3-v23] Removed the new machine mch_1be2bea3eee302a79d35 on worker-1
+    real2w_test.go:145: [tw-3-v23] --- VIRTAX_ROLLBACK: ok in 1.209s
+    real2w_test.go:153: v2.2, restored: mch_f29651dc9ca2937579c6 runs on worker-0
+    real2w_test.go:154: restore machine mch_f29651dc9ca2937579c6 (paylane-it-restore-tw-3-v23) ran on worker-0
+    real2w_test.go:156: the client gets "PayLane v2.2, ledger schema 2, 7 payments" through the main port
+    real2w_test.go:160: restored v2.2 on worker-0 from a point captured on worker-1 in 1.209s (stage time)
+    real2w_test.go:161: machines of paylane-it: map[mch_f29651dc9ca2937579c6:restore/PHASE_RUNNING]
+    real2w_test.go:165: release machine mch_317e61240a5d40092328 (paylane-it-tw-2-v22) ran on worker-1
+    real2w_test.go:166: rehearse machine mch_d67a242883f3ebd15533 (paylane-it-rehearse-tw-3-v23) ran on worker-1
+    real2w_test.go:166: rehearse machine mch_c88de6e462b985fc2654 (paylane-it-rehearse-tw-3-v23-serve) ran on worker-1
+    real2w_test.go:167: release machine mch_1be2bea3eee302a79d35 (paylane-it-tw-3-v23) ran on worker-1
+--- PASS: TestRealTwoWorkers (110.42s)
+PASS
+exit 0
+=== TestReal run 1, 2027-01-01 10:24:12 UTC, both workers included, two virtax 0.1.30 workers in virtual machines on one physical host, tw/core 2c52726
+=== RUN   TestReal
+    real_test.go:320: [client] Created paylane-it-client-client (mch_4cfbf459e8b5e7cf802e) from 192.168.77.10:5000/paylane:v1
+    real_test.go:199: [dep-1-v1] --- VIRTAX_REHEARSE (192.168.77.10:5000/paylane:v1)
+    real_test.go:320: [dep-1-v1] No live machine yet, so there is no data to rehearse against. Skipping.
+    real_test.go:199: [dep-1-v1] --- VIRTAX_REHEARSE: ok in 1ms
+    real_test.go:199: [dep-1-v1] --- VIRTAX_POINT (192.168.77.10:5000/paylane:v1)
+    real_test.go:320: [dep-1-v1] No live machine yet: nothing to capture. Skipping.
+    real_test.go:199: [dep-1-v1] --- VIRTAX_POINT: ok in 1ms
+    real_test.go:199: [dep-1-v1] --- VIRTAX_PROMOTE (192.168.77.10:5000/paylane:v1)
+    real_test.go:320: [dep-1-v1] Nothing is live yet: made an empty data disk dsk_973619b67a6766638903 for /var/lib/paylane
+    real_test.go:320: [dep-1-v1] Created paylane-it-dep-1-v1 (mch_6b4437f3a6eb0edf6197) from 192.168.77.10:5000/paylane:v1
+    real_test.go:320: [dep-1-v1] Allocated the main port 192.168.77.12:32244
+    real_test.go:320: [dep-1-v1] Main port 192.168.77.12:32244 routes to mch_6b4437f3a6eb0edf6197 on worker-0
+    real_test.go:199: [dep-1-v1] --- VIRTAX_PROMOTE: ok in 7.308s
+    real_test.go:205: v1 serves through the main port: PayLane v1, ledger schema 1, 6 payments
+    real_test.go:210: [dep-2-v2] --- VIRTAX_REHEARSE (192.168.77.10:5000/paylane:v2)
+    real_test.go:320: [dep-2-v2] Captured point pnt_ed0fd1cee6f468cfa6cb of the live machine mch_6b4437f3a6eb0edf6197 on worker-0
+    real_test.go:320: [dep-2-v2] Copied the live data disk to dsk_cf8d08942cbfa924a33f
+    real_test.go:320: [dep-2-v2] Booted mch_3d741fd180e9fe727f9e on worker-1 from the new version 192.168.77.10:5000/paylane:v2 on the sealed network net_6c6768d9dc8ac821bdcc (egress: none), live data at /var/lib/paylane
+    real_test.go:320: [dep-2-v2] Running "paylane migrate" in the new version
+    real_test.go:320: [dep-2-v2] paylane v2: ledger at /var/lib/paylane is schema "1", this version wants 2
+        paylane v2: migration failed: row p3: cannot parse amount "imported:7,20 EUR"
+    real_test.go:320: [dep-2-v2] Removed the rehearsal machine, its disks, the point and the network
+    real_test.go:210: [dep-2-v2] --- VIRTAX_REHEARSE: FAILED: rehearsal failed: exit code 1 in 8.352s
+    real_test.go:227: [dep-3-v2.1] --- VIRTAX_REHEARSE (192.168.77.10:5000/paylane:v2.1)
+    real_test.go:320: [dep-3-v2.1] Captured point pnt_12b5ac56e098bb114cba of the live machine mch_6b4437f3a6eb0edf6197 on worker-0
+    real_test.go:320: [dep-3-v2.1] Copied the live data disk to dsk_51c07ffc0475cb5cb291
+    real_test.go:320: [dep-3-v2.1] Booted mch_294ec2ed127c4c672032 on worker-1 from the new version 192.168.77.10:5000/paylane:v2.1 on the sealed network net_a30ec612a83b6056ab42 (egress: none), live data at /var/lib/paylane
+    real_test.go:320: [dep-3-v2.1] Running "paylane migrate" in the new version
+    real_test.go:320: [dep-3-v2.1] paylane v2.1: ledger at /var/lib/paylane is schema "1", this version wants 2
+        migrated 6 rows to schema 2
+    real_test.go:320: [dep-3-v2.1] The rehearse command passed (exit code 0)
+    real_test.go:320: [dep-3-v2.1] Started mch_71e3ad8aef42eb49ace8 on worker-1 serving the new version on the migrated copy, on the sealed network (egress: none)
+    real_test.go:320: [dep-3-v2.1] GET /healthz: 200 OK
+    real_test.go:320: [dep-3-v2.1] GET /receipts: 200 OK
+    real_test.go:320: [dep-3-v2.1] Dress rehearsal of 192.168.77.10:5000/paylane:v2.1 passed: the migration and 2 requests against a copy of live data
+    real_test.go:320: [dep-3-v2.1] Removed the rehearsal machine, its disks, the point and the network
+    real_test.go:227: [dep-3-v2.1] --- VIRTAX_REHEARSE: ok in 15.391s
+    real_test.go:227: [dep-3-v2.1] --- VIRTAX_POINT (192.168.77.10:5000/paylane:v2.1)
+    real_test.go:320: [dep-3-v2.1] Captured point pnt_1d263468eb70aacbe5f4 of mch_6b4437f3a6eb0edf6197 on worker-0 (version "v1") for rollback
+    real_test.go:227: [dep-3-v2.1] --- VIRTAX_POINT: ok in 403ms
+    real_test.go:228: [dep-3-v2.1] --- VIRTAX_CANARY (192.168.77.10:5000/paylane:v2.1)
+    real_test.go:320: [dep-3-v2.1] Copied the data disk of the live machine mch_6b4437f3a6eb0edf6197 (point pnt_0948c5972050d8df00bc)
+    real_test.go:320: [dep-3-v2.1] Created paylane-it-dep-3-v2 (mch_181dcef6686e365b0542) from 192.168.77.10:5000/paylane:v2.1
+    real_test.go:320: [dep-3-v2.1] Allocated the canary port 192.168.77.12:30955
+    real_test.go:320: [dep-3-v2.1] Canary port 192.168.77.12:30955 routes to mch_181dcef6686e365b0542 on worker-1
+    real_test.go:320: [dep-3-v2.1] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [dep-3-v2.1] Memory 53 MiB of at most 200 MiB
+    real_test.go:320: [dep-3-v2.1] Memory 88 MiB of at most 200 MiB
+    real_test.go:320: [dep-3-v2.1] Memory 122 MiB of at most 200 MiB
+    real_test.go:320: [dep-3-v2.1] Memory 157 MiB of at most 200 MiB
+    real_test.go:320: [dep-3-v2.1] Memory 188 MiB of at most 200 MiB
+    real_test.go:228: [dep-3-v2.1] --- VIRTAX_CANARY: FAILED: check 7: memory 227 MiB is over the 200 MiB limit in 21.308s
+    real_test.go:231: [dep-3-v2.1] --- VIRTAX_ROLLBACK (192.168.77.10:5000/paylane:v2.1)
+    real_test.go:320: [dep-3-v2.1] The main port still routes to "mch_6b4437f3a6eb0edf6197" on worker-0: the new version never served it
+    real_test.go:320: [dep-3-v2.1] Released the canary port 192.168.77.12:30955
+    real_test.go:320: [dep-3-v2.1] Removed the new machine mch_181dcef6686e365b0542 on worker-1
+    real_test.go:231: [dep-3-v2.1] --- VIRTAX_ROLLBACK: ok in 344ms
+    real_test.go:235: machines of paylane-it: map[mch_6b4437f3a6eb0edf6197:release/PHASE_RUNNING]
+    real_test.go:239: [dep-4-v2.2] --- VIRTAX_REHEARSE (192.168.77.10:5000/paylane:v2.2)
+    real_test.go:320: [dep-4-v2.2] Captured point pnt_3af9a55ab2a74aaa1bfe of the live machine mch_6b4437f3a6eb0edf6197 on worker-0
+    real_test.go:320: [dep-4-v2.2] Copied the live data disk to dsk_83686dafc88955b01391
+    real_test.go:320: [dep-4-v2.2] Booted mch_20f1dcdf2343800fa68f on worker-1 from the new version 192.168.77.10:5000/paylane:v2.2 on the sealed network net_e36c1ff180c78c683b72 (egress: none), live data at /var/lib/paylane
+    real_test.go:320: [dep-4-v2.2] Running "paylane migrate" in the new version
+    real_test.go:320: [dep-4-v2.2] paylane v2.2: ledger at /var/lib/paylane is schema "1", this version wants 2
+        migrated 6 rows to schema 2
+    real_test.go:320: [dep-4-v2.2] The rehearse command passed (exit code 0)
+    real_test.go:320: [dep-4-v2.2] Started mch_00b930fc9a7d46bf53c3 on worker-1 serving the new version on the migrated copy, on the sealed network (egress: none)
+    real_test.go:320: [dep-4-v2.2] GET /healthz: 200 OK
+    real_test.go:320: [dep-4-v2.2] GET /receipts: 200 OK
+    real_test.go:320: [dep-4-v2.2] Dress rehearsal of 192.168.77.10:5000/paylane:v2.2 passed: the migration and 2 requests against a copy of live data
+    real_test.go:320: [dep-4-v2.2] Removed the rehearsal machine, its disks, the point and the network
+    real_test.go:239: [dep-4-v2.2] --- VIRTAX_REHEARSE: ok in 13.587s
+    real_test.go:239: [dep-4-v2.2] --- VIRTAX_POINT (192.168.77.10:5000/paylane:v2.2)
+    real_test.go:320: [dep-4-v2.2] Captured point pnt_5ac418f85b6720dc468f of mch_6b4437f3a6eb0edf6197 on worker-0 (version "v1") for rollback
+    real_test.go:239: [dep-4-v2.2] --- VIRTAX_POINT: ok in 367ms
+    real_test.go:239: [dep-4-v2.2] --- VIRTAX_CANARY (192.168.77.10:5000/paylane:v2.2)
+    real_test.go:320: [dep-4-v2.2] Copied the data disk of the live machine mch_6b4437f3a6eb0edf6197 (point pnt_20383615130b8cdb5beb)
+    real_test.go:320: [dep-4-v2.2] Created paylane-it-dep-4-v2 (mch_d9ac7cd5e91ea5b71a97) from 192.168.77.10:5000/paylane:v2.2
+    real_test.go:320: [dep-4-v2.2] Allocated the canary port 192.168.77.12:30424
+    real_test.go:320: [dep-4-v2.2] Canary port 192.168.77.12:30424 routes to mch_d9ac7cd5e91ea5b71a97 on worker-1
+    real_test.go:320: [dep-4-v2.2] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [dep-4-v2.2] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [dep-4-v2.2] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [dep-4-v2.2] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [dep-4-v2.2] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [dep-4-v2.2] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [dep-4-v2.2] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [dep-4-v2.2] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [dep-4-v2.2] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [dep-4-v2.2] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [dep-4-v2.2] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [dep-4-v2.2] Canary passed 11 checks over 20s
+    real_test.go:239: [dep-4-v2.2] --- VIRTAX_CANARY: ok in 27.259s
+    real_test.go:239: [dep-4-v2.2] --- VIRTAX_PROMOTE (192.168.77.10:5000/paylane:v2.2)
+    real_test.go:320: [dep-4-v2.2] Main port 192.168.77.12:32244 routes to mch_d9ac7cd5e91ea5b71a97 on worker-1
+    real_test.go:320: [dep-4-v2.2] Removed the old machine mch_6b4437f3a6eb0edf6197 on worker-0
+    real_test.go:320: [dep-4-v2.2] Released the canary port 192.168.77.12:30424
+    real_test.go:320: [dep-4-v2.2] Removed the rollback point pnt_1d263468eb70aacbe5f4 (version "v1", deployment dep-3-v2.1): the newest point of 3 versions is kept
+    real_test.go:239: [dep-4-v2.2] --- VIRTAX_PROMOTE: ok in 503ms
+    real_test.go:254: machines of paylane-it: map[mch_d9ac7cd5e91ea5b71a97:release/PHASE_RUNNING]
+    real_test.go:258: [dep-4-v2.2] --- VIRTAX_ROLLBACK (192.168.77.10:5000/paylane:v2.2)
+    real_test.go:320: [dep-4-v2.2] Started mch_d794eb7867c187988bfd on worker-0 from point pnt_5ac418f85b6720dc468f in 1.202s (disk copy, create, until running)
+    real_test.go:320: [dep-4-v2.2] Routed the main port to it in 13ms
+    real_test.go:320: [dep-4-v2.2] Restored point pnt_5ac418f85b6720dc468f as mch_d794eb7867c187988bfd on worker-0 and routed the main port to it in 1.219s
+    real_test.go:320: [dep-4-v2.2] Removed the new machine mch_d9ac7cd5e91ea5b71a97 on worker-1
+    real_test.go:258: [dep-4-v2.2] --- VIRTAX_ROLLBACK: ok in 1.548s
+    real_test.go:270: restored v1 from the point in 1.548s (stage time); it answers "PayLane v1, ledger schema 1, 6 payments"
+    real_test.go:271: machines of paylane-it: map[mch_d794eb7867c187988bfd:restore/PHASE_RUNNING]
+    real_test.go:277: [dep-5-v2.4] --- VIRTAX_REHEARSE (192.168.77.10:5000/paylane:v2.4)
+    real_test.go:320: [dep-5-v2.4] Captured point pnt_175c28123cba5bcb4c51 of the live machine mch_d794eb7867c187988bfd on worker-0
+    real_test.go:320: [dep-5-v2.4] Copied the live data disk to dsk_4cd78c3e55d5ae7269d5
+    real_test.go:320: [dep-5-v2.4] Booted mch_6547822d2974f8904ecb on worker-1 from the new version 192.168.77.10:5000/paylane:v2.4 on the sealed network net_8e11707b4ea20e521bbe (egress: none), live data at /var/lib/paylane
+    real_test.go:320: [dep-5-v2.4] Running "paylane migrate" in the new version
+    real_test.go:320: [dep-5-v2.4] paylane v2.4: ledger at /var/lib/paylane is schema "1", this version wants 2
+        migrated 6 rows to schema 2
+    real_test.go:320: [dep-5-v2.4] The rehearse command passed (exit code 0)
+    real_test.go:320: [dep-5-v2.4] Started mch_96ca3227e39e848ca1a7 on worker-1 serving the new version on the migrated copy, on the sealed network (egress: none)
+    real_test.go:320: [dep-5-v2.4] GET /healthz: 200 OK
+    real_test.go:320: [dep-5-v2.4] GET /receipts answered 500 Internal Server Error: row p5: amount 1050.00 does not fit the 6-character receipt column
+    real_test.go:320: [dep-5-v2.4] Removed the rehearsal machine, its disks, the point and the network
+    real_test.go:277: [dep-5-v2.4] --- VIRTAX_REHEARSE: FAILED: dress rehearsal failed: GET /receipts answered 500 Internal Server Error, want 200 in 16.595s
+--- PASS: TestReal (129.60s)
+PASS
+exit 0
+=== TestReal run 2, 2027-01-01 10:26:22 UTC, both workers included, two virtax 0.1.30 workers in virtual machines on one physical host, tw/core 2c52726
+=== RUN   TestReal
+    real_test.go:320: [client] Created paylane-it-client-client (mch_4746d67094f885186bc7) from 192.168.77.10:5000/paylane:v1
+    real_test.go:199: [dep-1-v1] --- VIRTAX_REHEARSE (192.168.77.10:5000/paylane:v1)
+    real_test.go:320: [dep-1-v1] No live machine yet, so there is no data to rehearse against. Skipping.
+    real_test.go:199: [dep-1-v1] --- VIRTAX_REHEARSE: ok in 3ms
+    real_test.go:199: [dep-1-v1] --- VIRTAX_POINT (192.168.77.10:5000/paylane:v1)
+    real_test.go:320: [dep-1-v1] No live machine yet: nothing to capture. Skipping.
+    real_test.go:199: [dep-1-v1] --- VIRTAX_POINT: ok in 1ms
+    real_test.go:199: [dep-1-v1] --- VIRTAX_PROMOTE (192.168.77.10:5000/paylane:v1)
+    real_test.go:320: [dep-1-v1] Nothing is live yet: made an empty data disk dsk_2708fca9cdb09afff3bc for /var/lib/paylane
+    real_test.go:320: [dep-1-v1] Created paylane-it-dep-1-v1 (mch_c8d3cc97efdf7aab9044) from 192.168.77.10:5000/paylane:v1
+    real_test.go:320: [dep-1-v1] Allocated the main port 192.168.77.12:31550
+    real_test.go:320: [dep-1-v1] Main port 192.168.77.12:31550 routes to mch_c8d3cc97efdf7aab9044 on worker-0
+    real_test.go:199: [dep-1-v1] --- VIRTAX_PROMOTE: ok in 6.943s
+    real_test.go:205: v1 serves through the main port: PayLane v1, ledger schema 1, 6 payments
+    real_test.go:210: [dep-2-v2] --- VIRTAX_REHEARSE (192.168.77.10:5000/paylane:v2)
+    real_test.go:320: [dep-2-v2] Captured point pnt_90e66bc56d0f83ce95c6 of the live machine mch_c8d3cc97efdf7aab9044 on worker-0
+    real_test.go:320: [dep-2-v2] Copied the live data disk to dsk_15a0342e67f25db62dcd
+    real_test.go:320: [dep-2-v2] Booted mch_bc157fc96be02564d45f on worker-1 from the new version 192.168.77.10:5000/paylane:v2 on the sealed network net_7d622d36d49e14687146 (egress: none), live data at /var/lib/paylane
+    real_test.go:320: [dep-2-v2] Running "paylane migrate" in the new version
+    real_test.go:320: [dep-2-v2] paylane v2: ledger at /var/lib/paylane is schema "1", this version wants 2
+        paylane v2: migration failed: row p3: cannot parse amount "imported:7,20 EUR"
+    real_test.go:320: [dep-2-v2] Removed the rehearsal machine, its disks, the point and the network
+    real_test.go:210: [dep-2-v2] --- VIRTAX_REHEARSE: FAILED: rehearsal failed: exit code 1 in 9.126s
+    real_test.go:227: [dep-3-v2.1] --- VIRTAX_REHEARSE (192.168.77.10:5000/paylane:v2.1)
+    real_test.go:320: [dep-3-v2.1] Captured point pnt_fb1c0b14745ccc0151d8 of the live machine mch_c8d3cc97efdf7aab9044 on worker-0
+    real_test.go:320: [dep-3-v2.1] Copied the live data disk to dsk_9f723cf76203dfe45b47
+    real_test.go:320: [dep-3-v2.1] Booted mch_fc244eee95b07183db62 on worker-1 from the new version 192.168.77.10:5000/paylane:v2.1 on the sealed network net_b587d6941dbf1bf334d3 (egress: none), live data at /var/lib/paylane
+    real_test.go:320: [dep-3-v2.1] Running "paylane migrate" in the new version
+    real_test.go:320: [dep-3-v2.1] paylane v2.1: ledger at /var/lib/paylane is schema "1", this version wants 2
+        migrated 6 rows to schema 2
+    real_test.go:320: [dep-3-v2.1] The rehearse command passed (exit code 0)
+    real_test.go:320: [dep-3-v2.1] Started mch_24e209b02670ad58655b on worker-1 serving the new version on the migrated copy, on the sealed network (egress: none)
+    real_test.go:320: [dep-3-v2.1] GET /healthz: 200 OK
+    real_test.go:320: [dep-3-v2.1] GET /receipts: 200 OK
+    real_test.go:320: [dep-3-v2.1] Dress rehearsal of 192.168.77.10:5000/paylane:v2.1 passed: the migration and 2 requests against a copy of live data
+    real_test.go:320: [dep-3-v2.1] Removed the rehearsal machine, its disks, the point and the network
+    real_test.go:227: [dep-3-v2.1] --- VIRTAX_REHEARSE: ok in 14.609s
+    real_test.go:227: [dep-3-v2.1] --- VIRTAX_POINT (192.168.77.10:5000/paylane:v2.1)
+    real_test.go:320: [dep-3-v2.1] Captured point pnt_8f50286d7dfcd78891a9 of mch_c8d3cc97efdf7aab9044 on worker-0 (version "v1") for rollback
+    real_test.go:227: [dep-3-v2.1] --- VIRTAX_POINT: ok in 343ms
+    real_test.go:228: [dep-3-v2.1] --- VIRTAX_CANARY (192.168.77.10:5000/paylane:v2.1)
+    real_test.go:320: [dep-3-v2.1] Copied the data disk of the live machine mch_c8d3cc97efdf7aab9044 (point pnt_d6ac4aee613978d127e1)
+    real_test.go:320: [dep-3-v2.1] Created paylane-it-dep-3-v2 (mch_9540aeb5a33d3200ad46) from 192.168.77.10:5000/paylane:v2.1
+    real_test.go:320: [dep-3-v2.1] Allocated the canary port 192.168.77.12:32536
+    real_test.go:320: [dep-3-v2.1] Canary port 192.168.77.12:32536 routes to mch_9540aeb5a33d3200ad46 on worker-1
+    real_test.go:320: [dep-3-v2.1] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [dep-3-v2.1] Memory 53 MiB of at most 200 MiB
+    real_test.go:320: [dep-3-v2.1] Memory 88 MiB of at most 200 MiB
+    real_test.go:320: [dep-3-v2.1] Memory 119 MiB of at most 200 MiB
+    real_test.go:320: [dep-3-v2.1] Memory 154 MiB of at most 200 MiB
+    real_test.go:320: [dep-3-v2.1] Memory 189 MiB of at most 200 MiB
+    real_test.go:228: [dep-3-v2.1] --- VIRTAX_CANARY: FAILED: check 7: memory 228 MiB is over the 200 MiB limit in 20.753s
+    real_test.go:231: [dep-3-v2.1] --- VIRTAX_ROLLBACK (192.168.77.10:5000/paylane:v2.1)
+    real_test.go:320: [dep-3-v2.1] The main port still routes to "mch_c8d3cc97efdf7aab9044" on worker-0: the new version never served it
+    real_test.go:320: [dep-3-v2.1] Released the canary port 192.168.77.12:32536
+    real_test.go:320: [dep-3-v2.1] Removed the new machine mch_9540aeb5a33d3200ad46 on worker-1
+    real_test.go:231: [dep-3-v2.1] --- VIRTAX_ROLLBACK: ok in 315ms
+    real_test.go:235: machines of paylane-it: map[mch_c8d3cc97efdf7aab9044:release/PHASE_RUNNING]
+    real_test.go:239: [dep-4-v2.2] --- VIRTAX_REHEARSE (192.168.77.10:5000/paylane:v2.2)
+    real_test.go:320: [dep-4-v2.2] Captured point pnt_2b0726a48de037053b98 of the live machine mch_c8d3cc97efdf7aab9044 on worker-0
+    real_test.go:320: [dep-4-v2.2] Copied the live data disk to dsk_c38d787eb6ef153f2e0d
+    real_test.go:320: [dep-4-v2.2] Booted mch_644efad2de5fa1913d51 on worker-1 from the new version 192.168.77.10:5000/paylane:v2.2 on the sealed network net_b5284d90d6de99db0bee (egress: none), live data at /var/lib/paylane
+    real_test.go:320: [dep-4-v2.2] Running "paylane migrate" in the new version
+    real_test.go:320: [dep-4-v2.2] paylane v2.2: ledger at /var/lib/paylane is schema "1", this version wants 2
+        migrated 6 rows to schema 2
+    real_test.go:320: [dep-4-v2.2] The rehearse command passed (exit code 0)
+    real_test.go:320: [dep-4-v2.2] Started mch_03e81e2bccc008636920 on worker-1 serving the new version on the migrated copy, on the sealed network (egress: none)
+    real_test.go:320: [dep-4-v2.2] GET /healthz: 200 OK
+    real_test.go:320: [dep-4-v2.2] GET /receipts: 200 OK
+    real_test.go:320: [dep-4-v2.2] Dress rehearsal of 192.168.77.10:5000/paylane:v2.2 passed: the migration and 2 requests against a copy of live data
+    real_test.go:320: [dep-4-v2.2] Removed the rehearsal machine, its disks, the point and the network
+    real_test.go:239: [dep-4-v2.2] --- VIRTAX_REHEARSE: ok in 13.505s
+    real_test.go:239: [dep-4-v2.2] --- VIRTAX_POINT (192.168.77.10:5000/paylane:v2.2)
+    real_test.go:320: [dep-4-v2.2] Captured point pnt_09e756a22269db65d2bf of mch_c8d3cc97efdf7aab9044 on worker-0 (version "v1") for rollback
+    real_test.go:239: [dep-4-v2.2] --- VIRTAX_POINT: ok in 328ms
+    real_test.go:239: [dep-4-v2.2] --- VIRTAX_CANARY (192.168.77.10:5000/paylane:v2.2)
+    real_test.go:320: [dep-4-v2.2] Copied the data disk of the live machine mch_c8d3cc97efdf7aab9044 (point pnt_410f966124590020d3bc)
+    real_test.go:320: [dep-4-v2.2] Created paylane-it-dep-4-v2 (mch_779267893db591dc4e04) from 192.168.77.10:5000/paylane:v2.2
+    real_test.go:320: [dep-4-v2.2] Allocated the canary port 192.168.77.12:32120
+    real_test.go:320: [dep-4-v2.2] Canary port 192.168.77.12:32120 routes to mch_779267893db591dc4e04 on worker-1
+    real_test.go:320: [dep-4-v2.2] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [dep-4-v2.2] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [dep-4-v2.2] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [dep-4-v2.2] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [dep-4-v2.2] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [dep-4-v2.2] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [dep-4-v2.2] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [dep-4-v2.2] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [dep-4-v2.2] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [dep-4-v2.2] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [dep-4-v2.2] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [dep-4-v2.2] Canary passed 11 checks over 20s
+    real_test.go:239: [dep-4-v2.2] --- VIRTAX_CANARY: ok in 26.425s
+    real_test.go:239: [dep-4-v2.2] --- VIRTAX_PROMOTE (192.168.77.10:5000/paylane:v2.2)
+    real_test.go:320: [dep-4-v2.2] Main port 192.168.77.12:31550 routes to mch_779267893db591dc4e04 on worker-1
+    real_test.go:320: [dep-4-v2.2] Removed the old machine mch_c8d3cc97efdf7aab9044 on worker-0
+    real_test.go:320: [dep-4-v2.2] Released the canary port 192.168.77.12:32120
+    real_test.go:320: [dep-4-v2.2] Removed the rollback point pnt_8f50286d7dfcd78891a9 (version "v1", deployment dep-3-v2.1): the newest point of 3 versions is kept
+    real_test.go:239: [dep-4-v2.2] --- VIRTAX_PROMOTE: ok in 433ms
+    real_test.go:254: machines of paylane-it: map[mch_779267893db591dc4e04:release/PHASE_RUNNING]
+    real_test.go:258: [dep-4-v2.2] --- VIRTAX_ROLLBACK (192.168.77.10:5000/paylane:v2.2)
+    real_test.go:320: [dep-4-v2.2] Started mch_95f8f589c08dc440334f on worker-0 from point pnt_09e756a22269db65d2bf in 1.247s (disk copy, create, until running)
+    real_test.go:320: [dep-4-v2.2] Routed the main port to it in 14ms
+    real_test.go:320: [dep-4-v2.2] Restored point pnt_09e756a22269db65d2bf as mch_95f8f589c08dc440334f on worker-0 and routed the main port to it in 1.265s
+    real_test.go:320: [dep-4-v2.2] Removed the new machine mch_779267893db591dc4e04 on worker-1
+    real_test.go:258: [dep-4-v2.2] --- VIRTAX_ROLLBACK: ok in 1.518s
+    real_test.go:270: restored v1 from the point in 1.518s (stage time); it answers "PayLane v1, ledger schema 1, 6 payments"
+    real_test.go:271: machines of paylane-it: map[mch_95f8f589c08dc440334f:restore/PHASE_RUNNING]
+    real_test.go:277: [dep-5-v2.4] --- VIRTAX_REHEARSE (192.168.77.10:5000/paylane:v2.4)
+    real_test.go:320: [dep-5-v2.4] Captured point pnt_5562ecde50ae10eb0b3f of the live machine mch_95f8f589c08dc440334f on worker-0
+    real_test.go:320: [dep-5-v2.4] Copied the live data disk to dsk_425df3c20ec52451d308
+    real_test.go:320: [dep-5-v2.4] Booted mch_12957f267923d9bacedb on worker-1 from the new version 192.168.77.10:5000/paylane:v2.4 on the sealed network net_d80e977afa7041c6a6e4 (egress: none), live data at /var/lib/paylane
+    real_test.go:320: [dep-5-v2.4] Running "paylane migrate" in the new version
+    real_test.go:320: [dep-5-v2.4] paylane v2.4: ledger at /var/lib/paylane is schema "1", this version wants 2
+        migrated 6 rows to schema 2
+    real_test.go:320: [dep-5-v2.4] The rehearse command passed (exit code 0)
+    real_test.go:320: [dep-5-v2.4] Started mch_53b54d72e73b02026f24 on worker-1 serving the new version on the migrated copy, on the sealed network (egress: none)
+    real_test.go:320: [dep-5-v2.4] GET /healthz: 200 OK
+    real_test.go:320: [dep-5-v2.4] GET /receipts answered 500 Internal Server Error: row p5: amount 1050.00 does not fit the 6-character receipt column
+    real_test.go:320: [dep-5-v2.4] Removed the rehearsal machine, its disks, the point and the network
+    real_test.go:277: [dep-5-v2.4] --- VIRTAX_REHEARSE: FAILED: dress rehearsal failed: GET /receipts answered 500 Internal Server Error, want 200 in 16.216s
+--- PASS: TestReal (131.65s)
+PASS
+exit 0

@@ -9,11 +9,13 @@ version = "0.1.30" # without a pin, every `up` moves the nodes to the latest
 name_servers = ["1.1.1.1", "8.8.8.8"]
 raise_after = 0 # raise the cluster's rules at once, not after an hour
 
-# The plugin allocates its public ports from this range.
+# The plugin allocates its public ports from this range. It needs an address that
+# is no node's own: virtax lets no machine reach a node's own address, so a
+# machine could not reach an app on a port there.
 [[cluster.ranges]]
 name = "ports"
 use = "ports"
-blocks = ["@CTL_IP@/32"]
+blocks = ["@PORTS_IP@/32"]
 only = [{ from = 30000, to = 32767 }]
 
 [cluster.worker]
@@ -38,12 +40,12 @@ ssh = "@CTL_SSH@"
 at = "@CTL_IP@"
 
 # Every node takes TCP 7401 and 7402 at its own address, so the ingress needs a
-# second address on vx2-ctl's card. It serves the public ports on CTL_IP.
+# second address on vx2-ctl's card. It serves the public ports on a third, PORTS_IP.
 [[ingress]]
 name = "ingress-0"
 ssh = "@CTL_SSH@"
 at = "@INGRESS_IP@"
-addresses = ["@CTL_IP@"]
+addresses = ["@PORTS_IP@"]
 edge = ["@CTL_CARD@"] # without it the public ports carry nothing
 
 [[worker]]

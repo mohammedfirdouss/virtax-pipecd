@@ -7,7 +7,7 @@ A [PipeCD](https://github.com/pipe-cd/pipecd) plugin that deploys apps running a
 1. **Rehearse.** The new version is tested on a copy of production data, on a network with no outbound access.
 2. **Canary.** The new version runs on its own port and is checked.
 3. **Promote.** Traffic moves to the new version in one API call.
-4. **Roll back if needed.** The old version comes back from a snapshot in about 0.3 seconds.
+4. **Roll back if needed.** The old version comes back from a snapshot. This took 0.27 seconds on a single-node cluster, and 1.1 seconds on another cluster where the snapshot was taken on one worker and started on a second.
 
 The repository also contains a Go client for the virtax API. virtax has no official Go SDK.
 
@@ -102,7 +102,30 @@ All screenshots are from the real cluster, taken in the PipeCD UI.
 | ![v2.2 restored with VIRTAX_RESTORE](docs/evidence/screenshots/h-restore.png) | ![PipeCD deployments list](docs/evidence/screenshots/pipecd-deployments-2.png) |
 | **Restore.** An earlier release (v2.2) is brought back from its kept point. | **Every deployment** from the run, as listed in PipeCD. |
 
-[`docs/evidence.md`](docs/evidence.md) has the method behind each number, every stage log, and 30 screenshots of the PipeCD UI and `vx` output.
+### On two workers
+
+On 1 Jan 2027 the plugin ran on a virtax 0.1.30 cluster with two workers, so that a release could be captured on one worker and started on the other. Eight PipeCD deployments ran there, with each step's worker chosen by hand.
+
+| Step | From | To | Time |
+| --- | --- | --- | --- |
+| Release v2.2: rehearse, canary, promote | worker-0 | worker-1 | 14 s for the rehearsal |
+| Roll v2.3 back to v2.2 from its point | worker-1 | worker-0 | **1.112 s** |
+| Restore v1 from its kept point | worker-0 | worker-1 | **1.105 s** |
+| Restore v2.2 from its kept point | worker-0 | worker-1 | **908 ms** |
+
+The app kept the same address throughout. The integration test for two workers failed once, because of how the cluster's addresses were set up, and then passed 7 times in a row.
+
+These times can't be compared directly with the 272 ms above: the storage and the hosts were different.
+
+![The rollback of v2.3: a point captured on worker-1 is started on worker-0, and the main port moves to it in 1.112 s](docs/evidence/screenshots/tw-p3-rollback-cross.png)
+
+*The rollback of v2.3. The point was captured on worker-1 and started on worker-0.*
+
+Details, and what this run does not show: [fourth run](docs/evidence.md#fourth-run-two-workers).
+
+### Evidence
+
+[`docs/evidence.md`](docs/evidence.md) has the method behind each number, every stage log, and 50 images of the PipeCD UI, `vx` output and test output.
 
 ## Quick start
 
@@ -342,7 +365,8 @@ The client is a direct mapping of the RPCs, so the [virtax API reference](https:
 - **Kept points cost storage.** Each kept point holds frozen copies of a machine's disks and memory.
 - **No rollback without a point.** If the new version holds the main port and no `VIRTAX_POINT` ran, `VIRTAX_ROLLBACK` fails and leaves the new version in place.
 - **One deploy target per app.**
-- **Not yet run on two workers.** Every run so far used a virtax single node. A single node cannot take a second worker: its storage pool is a file that only its own worker reaches. Several workers need a new install on a shared pool ([virtax docs](https://docs.virtax.dev/setup/install/one-server)).
+- **Losing a server has not been tested.** In the two-worker run, both workers were virtual machines on one physical server, and the shared storage was a single copy on the control machine.
+- **A single-node cluster cannot take a second worker.** Its storage pool is a file that only its own worker reaches. Several workers need a new install on a shared pool ([virtax docs](https://docs.virtax.dev/setup/install/one-server)).
 
 ## What was built during the hackathon
 
