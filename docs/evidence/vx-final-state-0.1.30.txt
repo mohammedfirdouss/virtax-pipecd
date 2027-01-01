@@ -1,0 +1,59 @@
+53771 /bin/sh -c pkill -u boxd -f "^/bin/bash /home/boxd/u030/vxwatch.sh" ; pgrep -af vxwatch; . ~/u030/env.sh run() { echo "\$ vx $*"; vx "$@" 2>&1; } echo "# after the PipeCD run, $(date -u +%FT%TZ)"; run version; run cluster version; run node list; run machine list; run point list; run disk list; run port list; run network list M=$(vx port list --json | jq -r .ports[0].to.machine); run machine exec $M -- wget -qO- 127.0.0.1:8080/; echo; run machine exec $M -- wget -qO- 127.0.0.1:8080/healthz; echo echo "\$ git -C ~/apps log --oneline -6"; git -C ~/apps log --oneline -6; echo "\$ systemctl is-active piped virtax-control virtax-ingress virtax-worker virtax-storage"; systemctl is-active piped virtax-control virtax-ingress virtax-worker virtax-storage; git -C ~/apps status --short
+# after the PipeCD run, 2027-01-01T09:10:49Z
+$ vx version
+vx 0.1.30, built from ffa62d95155b3dc170f036f0379750c07e4de904.
+$ vx cluster version
+The cluster runs build dba406df9d07b3d9.
+It applies changes by rules 16.
+$ vx node list
+NAME       KIND     ARCHITECTURE  ADDRESS         MEMBERSHIP  PLACEMENT  HEALTH  BUILD             RULES
+ctl-0      control  x86-64        10.255.255.251                                 dba406df9d07b3d9  5-16
+ingress-0  ingress  x86-64        10.255.255.250  serving                alive   dba406df9d07b3d9  5-16
+worker-0   worker   x86-64        10.255.255.249  serving     included   alive   dba406df9d07b3d9  5-16
+$ vx machine list
+ID                        NAME              KIND  PHASE    CPUS  MEMORY   WORKER
+mch_72e2ddc9fd8dd674f203  paylane-0b2d1b3d  oci   running  1     512 MiB  worker-0
+$ vx point list
+ID                        NAME                     MACHINE                   KIND  READY
+pnt_579544e60718f2f0fd6d  paylane-before-6d3d9454  mch_07ae0e0bd50dca2d2ba0  oci   yes
+pnt_20b487b712ec4319ea68  paylane-before-0b2d1b3d  mch_7ad2c50cf57ef46fd767  oci   yes
+$ vx disk list
+ID                        NAME                   SIZE    STATE   IMAGE
+dsk_84b66f0d7b6589918a6d                         10 GiB  frozen  10.33.143.191:5000/paylane:v2.3
+dsk_7c1b7c5ecf7e33110632                         64 MiB  frozen
+dsk_31928e85146b217ec9c7                         10 GiB  frozen  10.33.143.191:5000/paylane:v2.2
+dsk_99b72dc084ae7f3ba95d                         64 MiB  frozen
+dsk_a0947d14bd9209d5d008  paylane-0b2d1b3d-data  64 MiB  ready
+dsk_20a4d340fd3b3a075e1b  paylane-0b2d1b3d-boot  10 GiB  ready   10.33.143.191:5000/paylane:v2.2
+$ vx port list
+ID                        NAME          ADDRESS                  TO                                  FROM
+prt_a7e6a9c25c7a6c08626b  paylane-main  10.33.143.191:31828/tcp  mch_72e2ddc9fd8dd674f203:eth0:8080  everyone
+$ vx network list
+ID                        NAME     CONNECTED  LEARNED
+net_b0d433f8ca0f2d3066b7  paylane
+$ vx machine exec mch_72e2ddc9fd8dd674f203 -- wget -qO- 127.0.0.1:8080/
+PayLane v2.2, ledger schema 2, 6 payments
+
+$ vx machine exec mch_72e2ddc9fd8dd674f203 -- wget -qO- 127.0.0.1:8080/healthz
+ok v2.2
+
+$ git -C ~/apps log --oneline -6
+2ec40d4 Put the release pipeline back (paylane v2.2) on virtax 0.1.30
+f17aab0 Restore paylane v2.2 from its kept point on virtax 0.1.30
+3f5d123 paylane v2.3: release on virtax 0.1.30
+b1cad7b Restore paylane v2.2 from the point captured on virtax 0.1.27
+606bc1e paylane v2.4: dress rehearsal on virtax 0.1.30
+a2ff369 Put the release pipeline back (paylane v2.2)
+$ systemctl is-active piped virtax-control virtax-ingress virtax-worker virtax-storage
+active
+active
+active
+active
+active
+
+# during the run, 2027-01-01T09:04:13Z: the machine restored from the point captured on virtax 0.1.27 (pnt_4dc2d34bfba7a901c40d),
+# made at 09:03:05Z. Its uptime is longer than its age, so it carried on from the memory in the point.
+$ vx machine exec mch_8db85e4be903e22cdd4f -- cat /proc/uptime
+866.12 863.83
+$ vx machine exec mch_8db85e4be903e22cdd4f -- wget -qO- 127.0.0.1:8080/
+PayLane v2.2, ledger schema 2, 6 payments
