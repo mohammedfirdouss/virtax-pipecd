@@ -612,7 +612,14 @@ func (r *run) waitListening(ctx context.Context, machine string) error {
 }
 
 // dialTimeout is how long dial waits for a refusal, which comes at once.
-const dialTimeout = 2 * time.Second
+var dialTimeout = 2 * time.Second
+
+// endsFirst reports whether ctx's own deadline is the one dctx, made from it, ends at.
+func endsFirst(ctx, dctx context.Context) bool {
+	outer, ok := ctx.Deadline()
+	inner, _ := dctx.Deadline()
+	return ok && !inner.Before(outer)
+}
 
 // dial opens a tunnel to the app's port and sends nothing, so the app counts
 // no request. The error is NotFound when nothing listens there.
@@ -629,8 +636,9 @@ func (r *run) dial(ctx context.Context, machine string) error {
 		_ = s.CloseSend()
 		_, err = s.Recv()
 	}
-	// An app that keeps a silent connection open has accepted it.
-	silent := status.Code(err) == codes.DeadlineExceeded && ctx.Err() == nil
+	// An app that keeps a silent connection open has accepted it. When ctx ends
+	// before dialTimeout, running out of time says nothing about the app.
+	silent := status.Code(err) == codes.DeadlineExceeded && ctx.Err() == nil && !endsFirst(ctx, dctx)
 	if err == nil || errors.Is(err, io.EOF) || silent {
 		return nil
 	}
