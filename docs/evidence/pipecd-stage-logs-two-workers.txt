@@ -1,0 +1,275 @@
+# Stage logs of the PipeCD run on two virtax 0.1.30 workers, in virtual machines on one physical host, 1 Jan 2027.
+# Copied with pipectl deployment logs. Times are UTC. The plugin was built from tw/core at a7c55b0, and at 2c52726 from the line that says so.
+
+deployment b057aaf5-3a5f-483f-a986-b1e9fe6531d2 v1 "Add paylane": The deployment was completed successfully
+== VIRTAX_POINT
+  10:02:07 No live machine yet: nothing to capture. Skipping.
+== VIRTAX_PROMOTE
+  10:02:12 Nothing is live yet: made an empty data disk dsk_36fb477ee973c1efa520 for /var/lib/paylane
+  10:02:14 Created paylane-b057aaf5 (mch_5f71dd2efa6af5db7f16) from 192.168.77.10:5000/paylane:v1
+  10:02:19 Allocated the main port 192.168.77.12:30980
+  10:02:19 Main port 192.168.77.12:30980 routes to mch_5f71dd2efa6af5db7f16 on worker-0
+
+deployment e472ef43-28b7-4718-bee5-a1988f90cb8f v2.2 "paylane v2.2": The deployment was completed successfully
+== VIRTAX_REHEARSE
+  10:03:08 Captured point pnt_99397414bbca24fc586d of the live machine mch_5f71dd2efa6af5db7f16 on worker-0
+  10:03:08 Copied the live data disk to dsk_3055476b2b115ae7f4b6
+  10:03:15 Booted mch_3f09c1aaed4350bcdc5e on worker-1 from the new version 192.168.77.10:5000/paylane:v2.2 on the sealed network net_8f6bf7e7ad798e65eb2f (egress: none), live data at /var/lib/paylane
+  10:03:15 Running "paylane migrate" in the new version
+  10:03:15 paylane v2.2: ledger at /var/lib/paylane is schema "1", this version wants 2
+migrated 5 rows to schema 2
+  10:03:15 The rehearse command passed (exit code 0)
+  10:03:21 Started mch_f1e2e14eb595a5b71509 on worker-1 serving the new version on the migrated copy, on the sealed network (egress: none)
+  10:03:21 GET /healthz: 200 OK
+  10:03:21 GET /receipts: 200 OK
+  10:03:21 Dress rehearsal of 192.168.77.10:5000/paylane:v2.2 passed: the migration and 2 requests against a copy of live data
+  10:03:22 Removed the rehearsal machine, its disks, the point and the network
+== VIRTAX_POINT
+  10:03:26 Captured point pnt_74e13462f85a045faaf8 of mch_5f71dd2efa6af5db7f16 on worker-0 (version "v1") for rollback
+== VIRTAX_CANARY
+  10:03:31 Copied the data disk of the live machine mch_5f71dd2efa6af5db7f16 (point pnt_3036ce244d27fe62ffc4)
+  10:03:33 Created paylane-e472ef43 (mch_3542f8a6ce332932b6f8) from 192.168.77.10:5000/paylane:v2.2
+  10:03:39 Allocated the canary port 192.168.77.12:31962
+  10:03:39 Canary port 192.168.77.12:31962 routes to mch_3542f8a6ce332932b6f8 on worker-1
+  10:03:39 Error rate: counting http_requests_total and http_errors_total from /metrics (now 0 and 0)
+  10:03:39 Memory 34 MiB of at most 200 MiB
+  10:03:39 Sent 10 probe requests to /: 10 2xx
+  10:03:39 Error rate: 0 of 10 requests failed; waiting for 20 requests
+  10:03:41 Memory 34 MiB of at most 200 MiB
+  10:03:41 Sent 10 probe requests to /: 10 2xx
+  10:03:41 Error rate 0.00% (0 of 20 requests failed) of at most 5.00%
+  10:03:43 Memory 34 MiB of at most 200 MiB
+  10:03:43 Sent 10 probe requests to /: 10 2xx
+  10:03:43 Error rate 0.00% (0 of 30 requests failed) of at most 5.00%
+  10:03:45 Memory 34 MiB of at most 200 MiB
+  10:03:45 Sent 10 probe requests to /: 10 2xx
+  10:03:45 Error rate 0.00% (0 of 40 requests failed) of at most 5.00%
+  10:03:47 Memory 34 MiB of at most 200 MiB
+  10:03:47 Sent 10 probe requests to /: 10 2xx
+  10:03:47 Error rate 0.00% (0 of 50 requests failed) of at most 5.00%
+  10:03:49 Memory 34 MiB of at most 200 MiB
+  10:03:49 Sent 10 probe requests to /: 10 2xx
+  10:03:49 Error rate 0.00% (0 of 60 requests failed) of at most 5.00%
+  10:03:51 Memory 34 MiB of at most 200 MiB
+  10:03:51 Sent 10 probe requests to /: 10 2xx
+  10:03:51 Error rate 0.00% (0 of 70 requests failed) of at most 5.00%
+  10:03:53 Memory 34 MiB of at most 200 MiB
+  10:03:53 Sent 10 probe requests to /: 10 2xx
+  10:03:53 Error rate 0.00% (0 of 80 requests failed) of at most 5.00%
+  10:03:56 Memory 34 MiB of at most 200 MiB
+  10:03:56 Sent 10 probe requests to /: 10 2xx
+  10:03:56 Error rate 0.00% (0 of 90 requests failed) of at most 5.00%
+  10:03:58 Memory 35 MiB of at most 200 MiB
+  10:03:58 Sent 10 probe requests to /: 10 2xx
+  10:03:58 Error rate 0.00% (0 of 100 requests failed) of at most 5.00%
+  10:04:00 Memory 35 MiB of at most 200 MiB
+  10:04:00 Sent 10 probe requests to /: 10 2xx
+  10:04:00 Error rate 0.00% (0 of 110 requests failed) of at most 5.00%
+  10:04:00 Canary passed 11 checks over 20s
+== VIRTAX_PROMOTE
+  10:04:01 Main port 192.168.77.12:30980 routes to mch_3542f8a6ce332932b6f8 on worker-1
+  10:04:01 Removed the old machine mch_5f71dd2efa6af5db7f16 on worker-0
+  10:04:01 Released the canary port 192.168.77.12:31962
+== WAIT_APPROVAL
+  10:04:06 Waiting for approval from at least 1 user(s)...
+  10:04:56 Got approval from "admin"
+  10:04:56 Received all needed approvals
+  10:04:56 This stage has been approved by 1 user(s) (admin)
+  (Approved by: admin)
+
+deployment f500e5ad-f325-4f76-8096-d760dca1271c v2.3 "paylane v2.3": Cancelled by admin while executing stage 2369a3cb-6f3c-4bef-95e9-97464a5797e1
+== VIRTAX_REHEARSE
+  10:06:08 Captured point pnt_68ca3f3f4d59d68ed9f5 of the live machine mch_3542f8a6ce332932b6f8 on worker-1
+  10:06:08 Copied the live data disk to dsk_2ac5e13962d53cf57c57
+  10:06:15 Booted mch_236736c405f56f785d1c on worker-1 from the new version 192.168.77.10:5000/paylane:v2.3 on the sealed network net_32c90f6377fe23fea28c (egress: none), live data at /var/lib/paylane
+  10:06:15 Running "paylane migrate" in the new version
+  10:06:15 paylane v2.3: ledger at /var/lib/paylane is schema "2", this version wants 2
+nothing to migrate
+  10:06:15 The rehearse command passed (exit code 0)
+  10:06:21 Started mch_e12513847f0e863a9194 on worker-1 serving the new version on the migrated copy, on the sealed network (egress: none)
+  10:06:21 GET /healthz: 200 OK
+  10:06:21 GET /receipts: 200 OK
+  10:06:21 Dress rehearsal of 192.168.77.10:5000/paylane:v2.3 passed: the migration and 2 requests against a copy of live data
+  10:06:21 Removed the rehearsal machine, its disks, the point and the network
+== VIRTAX_POINT
+  10:06:27 Captured point pnt_8da42734efe1888726e9 of mch_3542f8a6ce332932b6f8 on worker-1 (version "v2.2") for rollback
+== VIRTAX_CANARY
+  10:06:31 Copied the data disk of the live machine mch_3542f8a6ce332932b6f8 (point pnt_7de7f3aef19bee7e5269)
+  10:06:33 Created paylane-f500e5ad (mch_ecdda16ab81286e43767) from 192.168.77.10:5000/paylane:v2.3
+  10:06:38 Allocated the canary port 192.168.77.12:30174
+  10:06:38 Canary port 192.168.77.12:30174 routes to mch_ecdda16ab81286e43767 on worker-1
+  10:06:38 Error rate: counting http_requests_total and http_errors_total from /metrics (now 0 and 0)
+  10:06:38 Memory 34 MiB of at most 200 MiB
+  10:06:38 Sent 10 probe requests to /: 10 2xx
+  10:06:38 Error rate: 0 of 10 requests failed; waiting for 20 requests
+  10:06:40 Memory 34 MiB of at most 200 MiB
+  10:06:40 Sent 10 probe requests to /: 10 2xx
+  10:06:40 Error rate 0.00% (0 of 20 requests failed) of at most 5.00%
+  10:06:42 Memory 34 MiB of at most 200 MiB
+  10:06:43 Sent 10 probe requests to /: 10 2xx
+  10:06:43 Error rate 0.00% (0 of 30 requests failed) of at most 5.00%
+  10:06:45 Memory 34 MiB of at most 200 MiB
+  10:06:45 Sent 10 probe requests to /: 10 2xx
+  10:06:45 Error rate 0.00% (0 of 40 requests failed) of at most 5.00%
+  10:06:47 Memory 34 MiB of at most 200 MiB
+  10:06:47 Sent 10 probe requests to /: 10 2xx
+  10:06:47 Error rate 0.00% (0 of 50 requests failed) of at most 5.00%
+  10:06:49 Memory 34 MiB of at most 200 MiB
+  10:06:49 Sent 10 probe requests to /: 10 2xx
+  10:06:49 Error rate 0.00% (0 of 60 requests failed) of at most 5.00%
+  10:06:51 Memory 34 MiB of at most 200 MiB
+  10:06:51 Sent 10 probe requests to /: 10 2xx
+  10:06:51 Error rate 0.00% (0 of 70 requests failed) of at most 5.00%
+  10:06:53 Memory 34 MiB of at most 200 MiB
+  10:06:53 Sent 10 probe requests to /: 10 2xx
+  10:06:53 Error rate 0.00% (0 of 80 requests failed) of at most 5.00%
+  10:06:55 Memory 34 MiB of at most 200 MiB
+  10:06:55 Sent 10 probe requests to /: 10 2xx
+  10:06:55 Error rate 0.00% (0 of 90 requests failed) of at most 5.00%
+  10:06:57 Memory 34 MiB of at most 200 MiB
+  10:06:57 Sent 10 probe requests to /: 10 2xx
+  10:06:57 Error rate 0.00% (0 of 100 requests failed) of at most 5.00%
+  10:06:59 Memory 34 MiB of at most 200 MiB
+  10:06:59 Sent 10 probe requests to /: 10 2xx
+  10:06:59 Error rate 0.00% (0 of 110 requests failed) of at most 5.00%
+  10:06:59 Canary passed 11 checks over 20s
+== VIRTAX_PROMOTE
+  10:07:01 Main port 192.168.77.12:30980 routes to mch_ecdda16ab81286e43767 on worker-1
+  10:07:02 Removed the old machine mch_3542f8a6ce332932b6f8 on worker-1
+  10:07:02 Released the canary port 192.168.77.12:30174
+== WAIT_APPROVAL
+  10:07:06 Waiting for approval from at least 1 user(s)...
+  10:08:51 Failed to list stage commands: rpc error: code = Canceled desc = context canceled
+  10:08:51 Wait approval cancelled
+== VIRTAX_ROLLBACK
+  10:08:48 Started mch_a3522ae5083a31cac27a on worker-0 from point pnt_8da42734efe1888726e9 in 1.025s (disk copy, create, until running)
+  10:08:48 Routed the main port to it in 4ms
+  10:08:48 Restored point pnt_8da42734efe1888726e9 as mch_a3522ae5083a31cac27a on worker-0 and routed the main port to it in 1.112s
+  10:08:49 Removed the new machine mch_ecdda16ab81286e43767 on worker-1
+
+deployment 54565f5e-bee1-44fd-9dfc-37646d40045d v2.4 "paylane v2.4": Failed while executing stage 8826d1d6-f62b-4704-b22b-e1d346b1cbf0
+== VIRTAX_REHEARSE
+  10:12:07 Captured point pnt_7c976172abaa6c055c4e of the live machine mch_a3522ae5083a31cac27a on worker-0
+  10:12:07 Copied the live data disk to dsk_692127b88a6cd7d2f0c4
+  10:12:15 Booted mch_15620b59bb8668943902 on worker-1 from the new version 192.168.77.10:5000/paylane:v2.4 on the sealed network net_07cc33e0b13f849dbee2 (egress: none), live data at /var/lib/paylane
+  10:12:15 Running "paylane migrate" in the new version
+  10:12:15 paylane v2.4: ledger at /var/lib/paylane is schema "2", this version wants 2
+nothing to migrate
+  10:12:15 The rehearse command passed (exit code 0)
+  10:12:21 Started mch_d8ae26a4dd2958a0be27 on worker-1 serving the new version on the migrated copy, on the sealed network (egress: none)
+  10:12:21 GET /healthz: 200 OK
+  10:12:21 GET /receipts answered 500 Internal Server Error: row p5: amount 1050.00 does not fit the 6-character receipt column
+  10:12:21 Removed the rehearsal machine, its disks, the point and the network
+  10:12:21 VIRTAX_REHEARSE failed: dress rehearsal failed: GET /receipts answered 500 Internal Server Error, want 200
+== VIRTAX_ROLLBACK
+  10:12:26 The main port still routes to "mch_a3522ae5083a31cac27a" on worker-0: the new version never served it
+
+deployment 0b939509-654a-469d-a7ca-c69baa502eac v1 "Restore paylane v1": The deployment was completed successfully
+== VIRTAX_POINT
+  10:14:07 Captured point pnt_7efd724f3e45c72ae1bd of mch_a3522ae5083a31cac27a on worker-0 (version "v2.2") for rollback
+== VIRTAX_RESTORE
+  10:14:12 Started mch_9776f516040fe0b6d40a on worker-1 from point pnt_74e13462f85a045faaf8 in 1.027s (disk copy, create, until running)
+  10:14:12 Routed the main port to it in 5ms
+  10:14:12 Restored point pnt_74e13462f85a045faaf8 (version v1) as mch_9776f516040fe0b6d40a on worker-1 and routed the main port to it in 1.105s
+  10:14:12 Main port 192.168.77.12:30980 routes to mch_9776f516040fe0b6d40a on worker-1
+  10:14:12 Removed the old machine mch_a3522ae5083a31cac27a on worker-0
+  10:14:13 Removed the rollback point pnt_8da42734efe1888726e9 (version "v2.2", deployment f500e5ad-f325-4f76-8096-d760dca1271c): the newest point of 3 versions is kept
+
+deployment aedc516b-f7b6-4b1b-85a2-3ad325b234c7 v2.2 "Restore paylane v2.2": The deployment was completed successfully
+== VIRTAX_POINT
+  10:15:07 Captured point pnt_68c6dffa62e8998daff9 of mch_9776f516040fe0b6d40a on worker-1 (version "v1") for rollback
+== VIRTAX_RESTORE
+  10:15:12 Started mch_476e5731029ad4fe4533 on worker-1 from point pnt_7efd724f3e45c72ae1bd in 831ms (disk copy, create, until running)
+  10:15:12 Routed the main port to it in 5ms
+  10:15:12 Restored point pnt_7efd724f3e45c72ae1bd (version v2.2) as mch_476e5731029ad4fe4533 on worker-1 and routed the main port to it in 908ms
+  10:15:12 Main port 192.168.77.12:30980 routes to mch_476e5731029ad4fe4533 on worker-1
+  10:15:12 Removed the old machine mch_9776f516040fe0b6d40a on worker-1
+  10:15:13 Removed the rollback point pnt_74e13462f85a045faaf8 (version "v1", deployment e472ef43-28b7-4718-bee5-a1988f90cb8f): the newest point of 3 versions is kept
+
+# From here on the plugin is built from tw/core at 2c52726.
+
+deployment 4a89f695-50da-4d14-82e8-387d7bd24535 v2.4 "paylane v2.4, plugin at 2c52726": Failed while executing stage 1ac30f98-90c1-463d-b06b-783fc7a19364
+== VIRTAX_REHEARSE
+  10:30:02 Captured point pnt_ec59ae7f8406d87ac02f of the live machine mch_476e5731029ad4fe4533 on worker-1
+  10:30:02 Copied the live data disk to dsk_59aa82801222f259e9f7
+  10:30:08 Booted mch_d8e1899262ac8bbc5ea2 on worker-0 from the new version 192.168.77.10:5000/paylane:v2.4 on the sealed network net_6307e2430a11de381101 (egress: none), live data at /var/lib/paylane
+  10:30:08 Running "paylane migrate" in the new version
+  10:30:08 paylane v2.4: ledger at /var/lib/paylane is schema "2", this version wants 2
+nothing to migrate
+  10:30:08 The rehearse command passed (exit code 0)
+  10:30:15 Started mch_c0cd78de098d6a23d7d7 on worker-0 serving the new version on the migrated copy, on the sealed network (egress: none)
+  10:30:15 GET /healthz: 200 OK
+  10:30:15 GET /receipts answered 500 Internal Server Error: row p5: amount 1050.00 does not fit the 6-character receipt column
+  10:30:15 Removed the rehearsal machine, its disks, the point and the network
+  10:30:15 VIRTAX_REHEARSE failed: dress rehearsal failed: GET /receipts answered 500 Internal Server Error, want 200
+== VIRTAX_ROLLBACK
+  10:30:20 The main port still routes to "mch_476e5731029ad4fe4533" on worker-1: the new version never served it
+
+deployment 311a98cf-3287-42bb-b105-c1e92e832fbf v2.2 "paylane v2.2, plugin at 2c52726": The deployment was completed successfully
+== VIRTAX_REHEARSE
+  10:31:01 Captured point pnt_7c136c3f1f88e3a37487 of the live machine mch_476e5731029ad4fe4533 on worker-1
+  10:31:01 Copied the live data disk to dsk_80cc3e416e8a03ca811d
+  10:31:07 Booted mch_274f5ff10307e5fb7642 on worker-0 from the new version 192.168.77.10:5000/paylane:v2.2 on the sealed network net_5ab5944cec26524bbdd6 (egress: none), live data at /var/lib/paylane
+  10:31:07 Running "paylane migrate" in the new version
+  10:31:07 paylane v2.2: ledger at /var/lib/paylane is schema "2", this version wants 2
+nothing to migrate
+  10:31:07 The rehearse command passed (exit code 0)
+  10:31:13 Started mch_2f245d1f7e2696e211c0 on worker-0 serving the new version on the migrated copy, on the sealed network (egress: none)
+  10:31:13 GET /healthz: 200 OK
+  10:31:13 GET /receipts: 200 OK
+  10:31:13 Dress rehearsal of 192.168.77.10:5000/paylane:v2.2 passed: the migration and 2 requests against a copy of live data
+  10:31:13 Removed the rehearsal machine, its disks, the point and the network
+== VIRTAX_POINT
+  10:31:16 Captured point pnt_0f364f2606f454a30408 of mch_476e5731029ad4fe4533 on worker-1 (version "v2.2") for rollback
+== VIRTAX_CANARY
+  10:31:20 Copied the data disk of the live machine mch_476e5731029ad4fe4533 (point pnt_2e603593820644138c77)
+  10:31:20 Created paylane-311a98cf (mch_c4db4c76470d34b99ce5) from 192.168.77.10:5000/paylane:v2.2
+  10:31:26 Allocated the canary port 192.168.77.12:30706
+  10:31:26 Canary port 192.168.77.12:30706 routes to mch_c4db4c76470d34b99ce5 on worker-0
+  10:31:26 Error rate: counting http_requests_total and http_errors_total from /metrics (now 0 and 0)
+  10:31:26 Memory 34 MiB of at most 200 MiB
+  10:31:26 Sent 10 probe requests to /: 10 2xx
+  10:31:26 Error rate: 0 of 10 requests failed; waiting for 20 requests
+  10:31:28 Memory 34 MiB of at most 200 MiB
+  10:31:28 Sent 10 probe requests to /: 10 2xx
+  10:31:28 Error rate 0.00% (0 of 20 requests failed) of at most 5.00%
+  10:31:30 Memory 34 MiB of at most 200 MiB
+  10:31:30 Sent 10 probe requests to /: 10 2xx
+  10:31:30 Error rate 0.00% (0 of 30 requests failed) of at most 5.00%
+  10:31:32 Memory 34 MiB of at most 200 MiB
+  10:31:32 Sent 10 probe requests to /: 10 2xx
+  10:31:32 Error rate 0.00% (0 of 40 requests failed) of at most 5.00%
+  10:31:34 Memory 34 MiB of at most 200 MiB
+  10:31:34 Sent 10 probe requests to /: 10 2xx
+  10:31:34 Error rate 0.00% (0 of 50 requests failed) of at most 5.00%
+  10:31:36 Memory 34 MiB of at most 200 MiB
+  10:31:36 Sent 10 probe requests to /: 10 2xx
+  10:31:36 Error rate 0.00% (0 of 60 requests failed) of at most 5.00%
+  10:31:38 Memory 34 MiB of at most 200 MiB
+  10:31:38 Sent 10 probe requests to /: 10 2xx
+  10:31:38 Error rate 0.00% (0 of 70 requests failed) of at most 5.00%
+  10:31:40 Memory 34 MiB of at most 200 MiB
+  10:31:40 Sent 10 probe requests to /: 10 2xx
+  10:31:40 Error rate 0.00% (0 of 80 requests failed) of at most 5.00%
+  10:31:42 Memory 34 MiB of at most 200 MiB
+  10:31:42 Sent 10 probe requests to /: 10 2xx
+  10:31:42 Error rate 0.00% (0 of 90 requests failed) of at most 5.00%
+  10:31:44 Memory 34 MiB of at most 200 MiB
+  10:31:44 Sent 10 probe requests to /: 10 2xx
+  10:31:44 Error rate 0.00% (0 of 100 requests failed) of at most 5.00%
+  10:31:46 Memory 34 MiB of at most 200 MiB
+  10:31:46 Sent 10 probe requests to /: 10 2xx
+  10:31:46 Error rate 0.00% (0 of 110 requests failed) of at most 5.00%
+  10:31:46 Canary passed 11 checks over 20s
+== VIRTAX_PROMOTE
+  10:31:50 Main port 192.168.77.12:30980 routes to mch_c4db4c76470d34b99ce5 on worker-0
+  10:31:51 Removed the old machine mch_476e5731029ad4fe4533 on worker-1
+  10:31:51 Released the canary port 192.168.77.12:30706
+  10:31:51 Removed the rollback point pnt_7efd724f3e45c72ae1bd (version "v2.2", deployment 0b939509-654a-469d-a7ca-c69baa502eac): the newest point of 3 versions is kept
+== WAIT_APPROVAL
+  10:31:55 Waiting for approval from at least 1 user(s)...
+  10:32:10 Got approval from "admin"
+  10:32:10 Received all needed approvals
+  10:32:10 This stage has been approved by 1 user(s) (admin)
+  (Approved by: admin)
+
