@@ -19,17 +19,17 @@ only = [{ from = 30000, to = 32767 }]
 [cluster.worker]
 outside = "@WORKER_CARD@" # the workers' card with the default route
 
-# virtax puts the bucket's name in front of the endpoint's host, so each worker
-# connects to https://@POOL_BUCKET@.@POOL_HOST@:@POOL_PORT@. POOL_HOST must be
-# a name, not an IP address. virtax has no setting for a private CA: it trusts
-# the worker's system certificates, so install the CA there before `up`.
+# The store that store-up.sh starts. virtax puts the bucket's name in front of the
+# endpoint's host, so each worker connects to https://pool.store.vx2.internal:9443.
+# virtax has no setting for a private CA: it trusts the worker's system
+# certificates, so install the store's CA there before `up`.
 [cluster.worker.storage.pools.data]
 store = "s3"
-endpoint = "https://@POOL_HOST@:@POOL_PORT@"
-bucket = "@POOL_BUCKET@"
+endpoint = "https://store.vx2.internal:9443"
+bucket = "pool"
 prefix = "vx2/data" # must be empty on the first start
-region = "@POOL_REGION@"
-size = "512GiB" # what the cluster may hand out, in 64 GiB pieces per worker; not reserved on disk
+region = "us-east-1"
+size = "256GiB" # what the cluster may hand out, in 64 GiB pieces per worker; not reserved on disk
 key = { id = "@POOL_KEY_ID@", secret = "@POOL_KEY_SECRET@" }
 
 [[control]]
