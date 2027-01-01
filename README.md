@@ -131,9 +131,19 @@ go test -tags integration -run TestReal -v -timeout 30m ./plugin
 
 It needs the PayLane images in a registry the cluster can pull from (`demo/paylane/build.sh`).
 
+On a cluster with two workers, `TestRealTwoWorkers` releases v2.2 from one worker to the other, then rolls v2.3 back to the first worker. Add `VIRTAX_WORKERS` with the two worker names, and run nothing else on the cluster meanwhile:
+
+```sh
+VIRTAX_WORKERS=worker-0,worker-1 VIRTAX_ADDRESS=10.0.0.10:7400 VIRTAX_API_KEY=... \
+VIRTAX_REGISTRY_CREDENTIAL=rgc_... PAYLANE_IMAGE=10.0.0.10:5000/paylane \
+go test -tags integration -run TestRealTwoWorkers -v -timeout 30m ./plugin
+```
+
+[`scripts/two-workers/`](scripts/two-workers) sets up such a cluster.
+
 ### Reproduce the demo on one machine
 
-These are the steps used for the end-to-end run. They expect a single Linux host with virtax, Docker and `vx` installed, and the virtax API key in `~/virtax-cluster/.virtax-state/api-key`.
+These are the steps used for the end-to-end run. They expect a single Linux host with virtax, Docker and `vx` installed, and the virtax API key in `~/virtax-cluster/.virtax-state/api-key`. If the key file is in another directory, set `VIRTAX_STATE` to that directory for both scripts.
 
 Before you start, build these from the PipeCD v0.57.0 source, with `GOTOOLCHAIN=go1.26.2` (v0.57.0 does not build with Go 1.27):
 
@@ -320,6 +330,7 @@ The client is a direct mapping of the RPCs, so the [virtax API reference](https:
 | [`cmd/vxping/`](cmd/vxping) | Minimal client example |
 | [`demo/paylane/`](demo/paylane) | Demo app with seven releases: v1, v2, v2.1, v2.2, v2.3, v2.4 (its `/receipts` fails on the migrated live ledger) and v2.5 (fails every 5th request) |
 | [`scripts/`](scripts) | Cluster and PipeCD setup used for the end-to-end run |
+| [`scripts/two-workers/`](scripts/two-workers) | Cluster file, shared storage and checks for a virtax cluster with two workers |
 | [`docs/evidence.md`](docs/evidence.md) | End-to-end results, stage logs and screenshots |
 
 ## Limitations
@@ -335,18 +346,19 @@ The client is a direct mapping of the RPCs, so the [virtax API reference](https:
 
 ## What was built during the hackathon
 
-Everything in this repository was written between 29 and 30 December 2026. `git log` shows each step.
+Everything in this repository was written between 29 December 2026 and 1 January 2027. `git log` shows each step.
 
 - A Go client for the virtax API, with generated code for all 21 control services
 - The six-stage pipedv1 plugin, including the rehearsal on a copy of production data
 - Unit tests against an in-memory virtax, plus an integration test against a real cluster
 - The PayLane demo app, setup scripts, and the end-to-end run through PipeCD
 
-The real-cluster run found three bugs that the in-memory tests could not:
+The real-cluster runs found four bugs that the in-memory tests could not:
 
 - virtax appends the image CMD to a command given without args.
 - Copied disks missed writes still in the guest page cache. The plugin now runs `sync` before every capture.
 - Idle machines waited out a 10 s stop grace period. They are now stopped with KILL, which takes 0.13 s.
+- On virtax 0.1.30, the canary's first check often came before the app had opened its port, so a good version could fail. The plugin now waits until the app listens before it routes a port to it.
 
 ## License
 
