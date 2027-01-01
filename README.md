@@ -331,7 +331,7 @@ The client is a direct mapping of the RPCs, so the [virtax API reference](https:
 - **Kept points cost storage.** Each kept point holds frozen copies of a machine's disks and memory.
 - **No rollback without a point.** If the new version holds the main port and no `VIRTAX_POINT` ran, `VIRTAX_ROLLBACK` fails and leaves the new version in place.
 - **One deploy target per app.**
-- **Single-node testing only.** The end-to-end run used one node, not a multi-node cluster.
+- **Not yet run on two workers.** Every run so far used a virtax single node. A single node cannot take a second worker: its storage pool is a file that only its own worker reaches. Several workers need a new install on a shared pool ([virtax docs](https://docs.virtax.dev/setup/install/one-server)).
 
 ## What was built during the hackathon
 
