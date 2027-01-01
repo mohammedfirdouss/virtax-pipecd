@@ -297,7 +297,7 @@ spec:
 
 [`virtax/`](virtax) is a thin Go client for the virtax gRPC control API.
 
-- [`virtax/gen`](virtax/gen) contains Go code generated for all 21 control services, from the virtax 0.1.27 protobuf files in [`virtax/proto`](virtax/proto). Run [`virtax/gen.sh`](virtax/gen.sh) to regenerate it.
+- [`virtax/gen`](virtax/gen) contains Go code generated for all 21 control services, from the virtax 0.1.30 protobuf files in [`virtax/proto`](virtax/proto). Run [`virtax/gen.sh`](virtax/gen.sh) to regenerate it.
 - `virtax.Dial` connects over TLS or plaintext and sends the API key on every call.
 
 ```go

@@ -1,5 +1,5 @@
 #!/bin/sh
-# Regenerates virtax/gen from virtax/proto (virtax npm package, release 0.1.27).
+# Regenerates virtax/gen from virtax/proto (virtax npm package, release 0.1.30).
 # Needs protoc, protoc-gen-go and protoc-gen-go-grpc on PATH.
 set -eu
 cd "$(dirname "$0")"

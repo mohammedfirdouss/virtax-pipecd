@@ -27,6 +27,11 @@ const (
 //
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
 type GuestClient interface {
+	// Gives the service its config: when init has started it, and again
+	// whenever the config changes. It may also be called again with a config
+	// the service was already given, and with WHY_STARTED again when the first
+	// call was not answered, as after init's library is replaced while the
+	// call was under way. A service applies such a call as it applies any.
 	Configure(ctx context.Context, in *ConfigureRequest, opts ...grpc.CallOption) (*ConfigureAnswer, error)
 	Hook(ctx context.Context, in *HookRequest, opts ...grpc.CallOption) (*HookAnswer, error)
 }
@@ -63,6 +68,11 @@ func (c *guestClient) Hook(ctx context.Context, in *HookRequest, opts ...grpc.Ca
 // All implementations must embed UnimplementedGuestServer
 // for forward compatibility.
 type GuestServer interface {
+	// Gives the service its config: when init has started it, and again
+	// whenever the config changes. It may also be called again with a config
+	// the service was already given, and with WHY_STARTED again when the first
+	// call was not answered, as after init's library is replaced while the
+	// call was under way. A service applies such a call as it applies any.
 	Configure(context.Context, *ConfigureRequest) (*ConfigureAnswer, error)
 	Hook(context.Context, *HookRequest) (*HookAnswer, error)
 	mustEmbedUnimplementedGuestServer()
