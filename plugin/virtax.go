@@ -721,7 +721,9 @@ func (r *run) exec(ctx context.Context, machine string, command []string) (execR
 	if err := s.Send(start); err != nil {
 		return execResult{}, fmt.Errorf("exec in %s: %w", machine, err)
 	}
-	if err := s.Send(eof); err != nil {
+	// EOF here means the call has already ended, as when the command finished at
+	// once: Recv has what it wrote and how it ended.
+	if err := s.Send(eof); err != nil && !errors.Is(err, io.EOF) {
 		return execResult{}, fmt.Errorf("exec in %s: %w", machine, err)
 	}
 	var out strings.Builder

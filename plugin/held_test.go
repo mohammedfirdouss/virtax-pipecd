@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"io"
 	"strings"
 	"testing"
 	"time"
@@ -15,6 +16,7 @@ import (
 
 	vxclusterpb "github.com/mohammedfirdouss/virtax-pipecd/virtax/gen/cluster"
 	diskpb "github.com/mohammedfirdouss/virtax-pipecd/virtax/gen/control/disk"
+	insidepb "github.com/mohammedfirdouss/virtax-pipecd/virtax/gen/control/inside"
 	machinepb "github.com/mohammedfirdouss/virtax-pipecd/virtax/gen/control/machine"
 	vxmachinepb "github.com/mohammedfirdouss/virtax-pipecd/virtax/gen/machine"
 )
@@ -235,5 +237,35 @@ func TestWaitPhaseTimeoutSaysWhatItWaitsFor(t *testing.T) {
 	}
 	if !strings.Contains(err.Error(), "waiting for: no worker has 2 GiB free") {
 		t.Fatalf("%v does not say what the machine waits for", err)
+	}
+}
+
+// quickInside ends every exec before the plugin has said it types nothing.
+type quickInside struct{ insidepb.InsideClient }
+
+func (c quickInside) Exec(ctx context.Context, o ...grpc.CallOption) (grpc.BidiStreamingClient[insidepb.ExecRequest, insidepb.Written], error) {
+	s, err := c.InsideClient.Exec(ctx, o...)
+	return quickExec{s}, err
+}
+
+type quickExec struct {
+	grpc.BidiStreamingClient[insidepb.ExecRequest, insidepb.Written]
+}
+
+func (s quickExec) Send(r *insidepb.ExecRequest) error {
+	if r.GetTyped() != nil {
+		return io.EOF // what gRPC gives a Send on a call that has ended
+	}
+	return s.BidiStreamingClient.Send(r)
+}
+
+func TestExecOfACommandThatEndsAtOnce(t *testing.T) {
+	e := newEnv(t)
+	m := e.seedLive(t)
+	e.c.exec = func(string, []string) (int32, string) { return 3, "done" }
+	e.run.vx.Inside = quickInside{e.run.vx.Inside}
+	res, err := e.run.exec(context.Background(), m, []string{"sync"})
+	if err != nil || res.code != 3 || res.output != "done" {
+		t.Fatalf("got %+v, %v; want exit code 3 and its output", res, err)
 	}
 }
