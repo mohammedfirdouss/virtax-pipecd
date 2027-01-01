@@ -325,6 +325,9 @@ func (r *run) canary(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	if err := r.waitListening(ctx, m.GetId()); err != nil {
+		return err
+	}
 	p, err := r.route(ctx, portCanary, m.GetId())
 	if err != nil {
 		return err
@@ -427,6 +430,9 @@ func usedMiB(meminfo string) (uint64, error) {
 func (r *run) promote(ctx context.Context) error {
 	m, err := r.candidate(ctx)
 	if err != nil {
+		return err
+	}
+	if err := r.waitListening(ctx, m.GetId()); err != nil {
 		return err
 	}
 	old, err := r.live(ctx)

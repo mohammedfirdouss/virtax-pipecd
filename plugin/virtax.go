@@ -543,6 +543,61 @@ func (r *run) fork(ctx context.Context, pt *vxmachinepb.Point, network string, e
 
 // --- inside ---
 
+// waitListening waits until something in the machine listens on the app's
+// port. A running machine's app may still be starting: a check made then would
+// fail a good version, and a public port routed then would drop connections.
+func (r *run) waitListening(ctx context.Context, machine string) error {
+	ctx, cancel := context.WithTimeout(ctx, readyTimeout)
+	defer cancel()
+	for {
+		err := r.dial(ctx, machine)
+		if err == nil {
+			return nil
+		}
+		if !notFound(err) {
+			return err
+		}
+		m, gerr := r.vx.Machine.Get(ctx, &machinepb.GetRequest{Machine: machine})
+		if gerr != nil {
+			return fmt.Errorf("wait for %s to listen: %w", machine, gerr)
+		}
+		if m.GetPhase() != vxmachinepb.Phase_PHASE_RUNNING {
+			return fmt.Errorf("machine %s stopped (%s) before it listened on port %d", machine, m.GetPhase(), r.spec.Port)
+		}
+		select {
+		case <-ctx.Done():
+			return fmt.Errorf("nothing listens on port %d in %s: %w", r.spec.Port, machine, ctx.Err())
+		case <-time.After(pollInterval):
+		}
+	}
+}
+
+// dialTimeout is how long dial waits for a refusal, which comes at once.
+const dialTimeout = 2 * time.Second
+
+// dial opens a tunnel to the app's port and sends nothing, so the app counts
+// no request. The error is NotFound when nothing listens there.
+func (r *run) dial(ctx context.Context, machine string) error {
+	dctx, cancel := context.WithTimeout(ctx, dialTimeout)
+	defer cancel()
+	s, err := r.vx.Inside.Tunnel(dctx)
+	if err == nil {
+		err = s.Send(&insidepb.TunnelRequest{Request: &insidepb.TunnelRequest_Start{Start: &insidepb.TunnelStart{
+			Machine: machine, To: &insidepb.TunnelStart_Port{Port: &insidepb.Port{Port: r.spec.Port}},
+		}}})
+	}
+	if err == nil {
+		_ = s.CloseSend()
+		_, err = s.Recv()
+	}
+	// An app that keeps a silent connection open has accepted it.
+	silent := status.Code(err) == codes.DeadlineExceeded && ctx.Err() == nil
+	if err == nil || errors.Is(err, io.EOF) || silent {
+		return nil
+	}
+	return fmt.Errorf("tunnel to %s:%d: %w", machine, r.spec.Port, err)
+}
+
 // httpGet asks the app for path on its port over Inside/Tunnel, the
 // machine's own channel through the control API. It needs no route from
 // piped to the machine or its public ports, only the API piped already uses.

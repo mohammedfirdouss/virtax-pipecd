@@ -4,7 +4,9 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"sync"
@@ -57,6 +59,11 @@ type cluster struct {
 	// serve, when set, answers Inside/Tunnel instead of health. An error
 	// stands for nothing listening on the port.
 	serve func(machine, method, path string) (int, string, error)
+	// starting is how many more tunnels are refused because the app is not
+	// listening yet.
+	starting int
+	// onRefuse, when set, runs with the lock held on each such refusal.
+	onRefuse func(machine string)
 }
 
 func newCluster(t *testing.T) (*cluster, *virtax.Client) {
@@ -506,11 +513,24 @@ func (c insideSrv) Tunnel(s grpc.BidiStreamingServer[insidepb.TunnelRequest, ins
 	c.mu.Lock()
 	_, ok := c.machines[machine]
 	code, serve := c.health, c.serve
+	refused := c.starting > 0
+	if refused {
+		c.starting--
+		if ok && c.onRefuse != nil {
+			c.onRefuse(machine)
+		}
+	}
 	c.mu.Unlock()
 	if !ok {
 		return missing("machine", machine)
 	}
+	if refused {
+		return status.Error(codes.NotFound, "nothing listens there inside the machine")
+	}
 	chunk, err := s.Recv()
+	if errors.Is(err, io.EOF) { // the caller only dialled
+		return nil
+	}
 	if err != nil {
 		return err
 	}
