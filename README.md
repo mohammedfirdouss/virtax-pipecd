@@ -67,7 +67,7 @@ PipeCD deploys it like any other commit, and Git and the PipeCD UI both show the
 
 ## Results on a real cluster
 
-All six stages ran through PipeCD on a real virtax 0.1.27 cluster on 30 Dec 2026, including the dress rehearsal (`rehearse.smoke`), the error-rate canary (`canary.errorRate`) and `VIRTAX_RESTORE`. The demo app was **PayLane**, a small payment ledger that keeps its data on a separate disk ([`demo/paylane`](demo/paylane)).
+All six stages ran through PipeCD on a real virtax 0.1.27 cluster on 30 Dec 2026, including the dress rehearsal (`rehearse.smoke`), the error-rate canary (`canary.errorRate`) and `VIRTAX_RESTORE`. They ran again on virtax 0.1.30 on 1 Jan 2027, without the v2.5 release ([third run](docs/evidence.md#third-run-virtax-0130)). The demo app was **PayLane**, a small payment ledger that keeps its data on a separate disk ([`demo/paylane`](demo/paylane)).
 
 | Release | What happened |
 | --- | --- |
