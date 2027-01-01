@@ -149,9 +149,9 @@ func (c heldDiskClient) Remove(ctx context.Context, r *diskpb.RemoveRequest, o .
 	return c.DiskClient.Remove(ctx, r, o...)
 }
 
-// hold makes the next calls of each kind in e be refused, and puts every
+// refuseNext makes the next calls of each kind in e be refused, and puts every
 // machine there is on worker-0.
-func hold(t *testing.T, e *env) *heldDisks {
+func refuseNext(t *testing.T, e *env) *heldDisks {
 	h := &heldDisks{t: t, refuse: 3, refused: map[string]int{}}
 	e.run.vx.Machine = heldMachineClient{e.run.vx.Machine, h}
 	e.run.vx.Disk = heldDiskClient{e.run.vx.Disk, h}
@@ -177,7 +177,7 @@ func TestStagesWaitForHeldDisks(t *testing.T) {
 	old := e.seedLive(t)
 	oldData, _ := e.blockOf(old, dataDisk)
 
-	h := hold(t, e)
+	h := refuseNext(t, e)
 	if err := e.run.rehearse(context.Background()); err != nil {
 		t.Fatal(err)
 	}
@@ -189,7 +189,7 @@ func TestStagesWaitForHeldDisks(t *testing.T) {
 	if err := e.run.point(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	h = hold(t, e)
+	h = refuseNext(t, e)
 	if err := e.run.promote(context.Background()); err != nil {
 		t.Fatal(err)
 	}
@@ -201,7 +201,7 @@ func TestStagesWaitForHeldDisks(t *testing.T) {
 		t.Errorf("promote does not name the old machine's worker: %q", e.log.lines)
 	}
 
-	h = hold(t, e)
+	h = refuseNext(t, e)
 	if err := e.run.rollback(context.Background()); err != nil {
 		t.Fatal(err)
 	}
