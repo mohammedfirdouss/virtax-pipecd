@@ -218,24 +218,33 @@ func (r *run) waitMounted(ctx context.Context, machine, path string) error {
 	}
 }
 
-// removeLabelled removes every machine, disk, point and network carrying labels.
+// removeLabelled removes every machine, disk, point and network carrying
+// labels. Disks that a worker still holds come last, so that waiting for them
+// leaves nothing else behind.
 func (r *run) removeLabelled(ctx context.Context, labels map[string]string) error {
 	match := &vxmachinepb.Matching{Labels: labels}
 	var errs []error
+	var disks []string
 	ms, err := r.vx.Machine.List(ctx, &machinepb.ListRequest{Matching: match})
 	if err != nil {
 		return fmt.Errorf("list machines: %w", err)
 	}
 	for _, m := range ms.GetMachines() {
-		errs = append(errs, r.removeMachine(ctx, m.GetId()))
+		left, err := r.removeMachineOnly(ctx, m.GetId())
+		errs = append(errs, err)
+		disks = append(disks, left...)
 	}
 	ds, err := r.vx.Disk.List(ctx, &diskpb.ListRequest{Matching: match})
 	if err != nil {
-		return fmt.Errorf("list disks: %w", err)
+		errs = append(errs, fmt.Errorf("list disks: %w", err))
 	}
 	for _, d := range ds.GetDisks() {
-		errs = append(errs, r.removeDisk(ctx, d.GetId()))
+		if !slices.Contains(disks, d.GetId()) {
+			disks = append(disks, d.GetId())
+		}
 	}
+	held, err := r.tryRemoveDisks(ctx, disks)
+	errs = append(errs, err)
 	ps, err := r.vx.Point.List(ctx, &pointpb.ListRequest{Matching: match})
 	if err != nil {
 		return fmt.Errorf("list points: %w", err)
@@ -254,6 +263,7 @@ func (r *run) removeLabelled(ctx context.Context, labels map[string]string) erro
 			errs = append(errs, fmt.Errorf("remove network %s: %w", n.GetId(), err))
 		}
 	}
+	errs = append(errs, r.removeHeldDisks(ctx, held))
 	return errors.Join(errs...)
 }
 

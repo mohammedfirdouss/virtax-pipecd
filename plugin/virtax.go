@@ -443,27 +443,32 @@ func (r *run) waitPhase(ctx context.Context, id string, phase vxmachinepb.Phase)
 // removeMachine stops and removes a machine and the disks it leaves. A machine
 // that is already gone counts as removed.
 func (r *run) removeMachine(ctx context.Context, id string) error {
+	left, err := r.removeMachineOnly(ctx, id)
+	if err != nil {
+		return err
+	}
+	return r.removeDisks(ctx, left)
+}
+
+// removeMachineOnly stops and removes a machine and returns the disks it leaves.
+func (r *run) removeMachineOnly(ctx context.Context, id string) ([]string, error) {
 	if _, err := r.vx.Machine.Stop(ctx, &machinepb.StopRequest{Machine: id}); err != nil {
 		if notFound(err) {
-			return nil
+			return nil, nil
 		}
-		return fmt.Errorf("stop %s: %w", id, err)
+		return nil, fmt.Errorf("stop %s: %w", id, err)
 	}
 	if err := r.waitPhase(ctx, id, vxmachinepb.Phase_PHASE_STOPPED); err != nil {
-		return err
+		return nil, err
 	}
 	a, err := r.vx.Machine.Remove(ctx, &machinepb.RemoveRequest{Machine: id})
 	if err != nil {
 		if notFound(err) {
-			return nil
+			return nil, nil
 		}
-		return fmt.Errorf("remove %s: %w", id, err)
+		return nil, fmt.Errorf("remove %s: %w", id, err)
 	}
-	var errs []error
-	for _, d := range a.GetLeft() {
-		errs = append(errs, r.removeDisk(ctx, d))
-	}
-	return errors.Join(errs...)
+	return a.GetLeft(), nil
 }
 
 // --- disks and points ---
@@ -477,14 +482,55 @@ func (r *run) copyDisk(ctx context.Context, disk string, d *vxmachinepb.Describe
 	return c, err
 }
 
-// removeDisk removes a disk once no worker still holds it. A disk that is
-// already gone counts as removed.
-func (r *run) removeDisk(ctx context.Context, disk string) error {
-	err := r.retryHeld(ctx, "remove disk "+disk, func() error {
-		_, err := r.vx.Disk.Remove(ctx, &diskpb.RemoveRequest{Disk: disk})
-		return err
+// removeDisks removes disks, waiting for those a worker still holds. They
+// share one time limit, and a held disk does not keep the others waiting.
+func (r *run) removeDisks(ctx context.Context, disks []string) error {
+	held, err := r.tryRemoveDisks(ctx, disks)
+	return errors.Join(err, r.removeHeldDisks(ctx, held))
+}
+
+// removeHeldDisks removes disks that a worker held when they were last tried.
+// When it gives up, the error names every disk still held.
+func (r *run) removeHeldDisks(ctx context.Context, held []string) error {
+	if len(held) == 0 {
+		return nil
+	}
+	var errs []error
+	err := r.retryHeld(ctx, "remove disk "+strings.Join(held, ", "), func() error {
+		var refused []error
+		var still []string
+		for _, d := range held {
+			switch err := r.removeDisk(ctx, d); {
+			case notLetGo(err) != nil:
+				still, refused = append(still, d), append(refused, err)
+			case err != nil:
+				errs = append(errs, err)
+			}
+		}
+		held = still
+		return errors.Join(refused...)
 	})
-	if err != nil && !notFound(err) {
+	return errors.Join(append(errs, err)...)
+}
+
+// tryRemoveDisks asks once for each disk to be removed, and returns those that
+// a worker still holds.
+func (r *run) tryRemoveDisks(ctx context.Context, disks []string) (held []string, err error) {
+	var errs []error
+	for _, d := range disks {
+		if err := r.removeDisk(ctx, d); notLetGo(err) != nil {
+			held = append(held, d)
+		} else {
+			errs = append(errs, err)
+		}
+	}
+	return held, errors.Join(errs...)
+}
+
+// removeDisk asks once for a disk to be removed. One that is already gone
+// counts as removed.
+func (r *run) removeDisk(ctx context.Context, disk string) error {
+	if _, err := r.vx.Disk.Remove(ctx, &diskpb.RemoveRequest{Disk: disk}); err != nil && !notFound(err) {
 		return fmt.Errorf("remove disk %s: %w", disk, err)
 	}
 	return nil

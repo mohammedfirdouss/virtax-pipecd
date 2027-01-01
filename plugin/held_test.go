@@ -269,3 +269,70 @@ func TestExecOfACommandThatEndsAtOnce(t *testing.T) {
 		t.Fatalf("got %+v, %v; want exit code 3 and its output", res, err)
 	}
 }
+
+// stuckDisks never lets the first two disks it is asked to remove go.
+type stuckDisks struct {
+	diskpb.DiskClient
+	t     *testing.T
+	stuck map[string]bool
+}
+
+func (c stuckDisks) Remove(ctx context.Context, r *diskpb.RemoveRequest, o ...grpc.CallOption) (*diskpb.RemoveAnswer, error) {
+	if len(c.stuck) < 2 {
+		c.stuck[r.GetDisk()] = true
+	}
+	if c.stuck[r.GetDisk()] {
+		return nil, heldByWorker0(c.t)
+	}
+	return c.DiskClient.Remove(ctx, r, o...)
+}
+
+// A disk whose worker is down must not keep the rest of a rehearsal, which
+// holds copies of live data, from being removed.
+func TestCleanupRemovesEverythingButStuckDisks(t *testing.T) {
+	shortReadyTimeout(t)
+	e := newEnv(t)
+	live := e.seedLive(t)
+	ctx := context.Background()
+	labels := e.run.deploymentLabels(purposeRehearse)
+	pt, err := e.run.capture(ctx, live, "x", labels)
+	if err != nil {
+		t.Fatal(err)
+	}
+	disks := len(e.c.disks)
+	for _, name := range []string{"a", "b", "c", "d"} {
+		if _, err := e.run.copyData(ctx, pt, name, labels); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if len(e.c.disks) != disks+4 {
+		t.Fatalf("%d disks, want %d", len(e.c.disks), disks+4)
+	}
+	networks := len(e.c.networks)
+	if _, err := e.run.ensureNetwork(ctx, "sealed", labels); err != nil {
+		t.Fatal(err)
+	}
+	stuck := map[string]bool{}
+	e.run.vx.Disk = stuckDisks{e.run.vx.Disk, t, stuck}
+
+	cctx, cancel := context.WithTimeout(ctx, readyTimeout/2)
+	defer cancel()
+	if err := e.run.removeLabelled(cctx, labels); err == nil {
+		t.Error("no error for the disks left behind")
+	}
+	for id := range stuck {
+		if _, ok := e.c.disks[id]; !ok {
+			t.Errorf("stuck disk %s is gone", id)
+		}
+		delete(e.c.disks, id)
+	}
+	if len(e.c.disks) > disks {
+		t.Errorf("%d disks left besides the stuck ones, want at most %d", len(e.c.disks), disks)
+	}
+	if _, ok := e.c.points[pt.GetId()]; ok {
+		t.Error("the rehearsal's point was left behind")
+	}
+	if len(e.c.networks) != networks {
+		t.Errorf("%d networks, want %d", len(e.c.networks), networks)
+	}
+}
