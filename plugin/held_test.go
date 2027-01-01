@@ -18,6 +18,7 @@ import (
 	diskpb "github.com/mohammedfirdouss/virtax-pipecd/virtax/gen/control/disk"
 	insidepb "github.com/mohammedfirdouss/virtax-pipecd/virtax/gen/control/inside"
 	machinepb "github.com/mohammedfirdouss/virtax-pipecd/virtax/gen/control/machine"
+	pointpb "github.com/mohammedfirdouss/virtax-pipecd/virtax/gen/control/point"
 	vxmachinepb "github.com/mohammedfirdouss/virtax-pipecd/virtax/gen/machine"
 )
 
@@ -334,5 +335,36 @@ func TestCleanupRemovesEverythingButStuckDisks(t *testing.T) {
 	}
 	if len(e.c.networks) != networks {
 		t.Errorf("%d networks, want %d", len(e.c.networks), networks)
+	}
+}
+
+type noPointList struct{ pointpb.PointClient }
+
+func (noPointList) List(context.Context, *pointpb.ListRequest, ...grpc.CallOption) (*pointpb.ListAnswer, error) {
+	return nil, status.Error(codes.Unavailable, "no")
+}
+
+// One list that fails must not end the cleanup before held disks are let go.
+func TestCleanupWaitsForHeldDisksWhenAListFails(t *testing.T) {
+	e := newEnv(t)
+	live := e.seedLive(t)
+	ctx := context.Background()
+	labels := e.run.deploymentLabels(purposeRehearse)
+	pt, err := e.run.capture(ctx, live, "x", labels)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.run.copyData(ctx, pt, "a", labels); err != nil {
+		t.Fatal(err)
+	}
+	disks := len(e.c.disks)
+	h := &heldDisks{t: t, refuse: 2, refused: map[string]int{}}
+	e.run.vx.Disk = heldDiskClient{e.run.vx.Disk, h}
+	e.run.vx.Point = noPointList{e.run.vx.Point}
+	if err := e.run.removeLabelled(ctx, labels); err == nil || !strings.Contains(err.Error(), "list points") {
+		t.Errorf("err = %v, want the failed list", err)
+	}
+	if len(e.c.disks) >= disks {
+		t.Errorf("%d disks, want fewer than %d: the held disk was left behind", len(e.c.disks), disks)
 	}
 }

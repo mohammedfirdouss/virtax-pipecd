@@ -247,7 +247,7 @@ func (r *run) removeLabelled(ctx context.Context, labels map[string]string) erro
 	errs = append(errs, err)
 	ps, err := r.vx.Point.List(ctx, &pointpb.ListRequest{Matching: match})
 	if err != nil {
-		return fmt.Errorf("list points: %w", err)
+		errs = append(errs, fmt.Errorf("list points: %w", err))
 	}
 	for _, p := range ps.GetPoints() {
 		if _, err := r.vx.Point.Remove(ctx, &pointpb.RemoveRequest{Point: p.GetId()}); err != nil && !notFound(err) {
@@ -256,7 +256,7 @@ func (r *run) removeLabelled(ctx context.Context, labels map[string]string) erro
 	}
 	ns, err := r.vx.Network.List(ctx, &networkpb.ListRequest{Matching: match})
 	if err != nil {
-		return fmt.Errorf("list networks: %w", err)
+		errs = append(errs, fmt.Errorf("list networks: %w", err))
 	}
 	for _, n := range ns.GetNetworks() {
 		if _, err := r.vx.Network.Remove(ctx, &networkpb.RemoveRequest{Network: n.GetId()}); err != nil && !notFound(err) {
