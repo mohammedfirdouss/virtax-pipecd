@@ -5,9 +5,12 @@
 # ~/pipecd-cp/envoy/envoy-config.yaml (envoy-config.yaml here, from pipecd's quickstart).
 # ADDR: the host address virtax listens on (as for scripts/cluster-setup.sh).
 # REGISTRY_CREDENTIAL: id from scripts/cluster-setup.sh.
+# VIRTAX_STATE: directory holding the cluster's `api-key` file, if it is not ~/virtax-cluster/.virtax-state.
 # Safe to re-run: secrets, the piped registration and the git repo are kept.
 set -euo pipefail
 ADDR=${ADDR:?set ADDR to the host address virtax listens on}
+VIRTAX_STATE=${VIRTAX_STATE:-$HOME/virtax-cluster/.virtax-state}
+VIRTAX_KEY=$(cat "$VIRTAX_STATE/api-key")
 CP=$HOME/pipecd-cp P=$HOME/piped V=v0.57.0 PROJECT=virtax
 cd "$CP"; chmod -R a+rX envoy; umask 077; mkdir -p secret
 
@@ -145,13 +148,13 @@ spec:
       port: 7003
       url: file://$P/waitapproval
 EOF
-printf 'VIRTAX_API_KEY=%s\n' "$(cat ~/virtax-cluster/.virtax-state/api-key)" > "$P/env"
+printf 'VIRTAX_API_KEY=%s\n' "$VIRTAX_KEY" > "$P/env"
 sudo tee /etc/systemd/system/piped.service >/dev/null <<EOF
 [Unit]
 Description=PipeCD pipedv1 (virtax plugin)
 After=docker.service network-online.target
 [Service]
-User=$USER
+User=${USER:-$(id -un)}
 WorkingDirectory=$P
 EnvironmentFile=$P/env
 ExecStart=$P/pipedv1 run --config-file=$P/piped.yaml --insecure=true --tools-dir=$P/tools --force-plugin-redownload=true --log-encoding=humanize
