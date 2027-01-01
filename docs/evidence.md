@@ -239,6 +239,87 @@ The stage log does not say how long the new wait took. v2.5 (the error-rate cana
 - ![i deployments](evidence/screenshots/i-0.1.30-deployments.png) The five deployments of this run, above those of 30 Dec.
 - ![i apps](evidence/screenshots/i-0.1.30-applications.png) paylane at the end: running commit 2ec40d4 (v2.2).
 
+## Fourth run: two workers
+
+Run on 1 Jan 2027 (UTC) on a new virtax 0.1.30 cluster with two workers. The aim was to see a point captured on one worker start on the other.
+
+### Setup
+
+- **Hosts**: three virtual machines on one physical host. `vx2-ctl` (2 vCPU, 6 GiB) runs the control node, the ingress node, the pool store, the image registry and PipeCD. `vx2-w0` and `vx2-w1` (3 vCPU, 11 GiB each) run `worker-0` and `worker-1`. The sizes were read from the host's QEMU processes.
+- **Shared storage**: one S3-compatible store (versitygw) on `vx2-ctl`, as a single copy.
+- **Files**: [`scripts/two-workers/`](../scripts/two-workers).
+- **Placement was forced.** Before each step, `vx node exclude` or `include` set which worker could take new machines. The marks in the machine lists say when.
+- **Plugin**: built from `a7c55b0` for the first six deployments, and from `2c52726` for the last two.
+
+Logs: [stage logs](evidence/pipecd-stage-logs-two-workers.txt), [machine, point, disk, port and node lists](evidence/vx-machine-lists-two-workers.txt) on every change, [nodes, hand tests, state at the end and client requests](evidence/two-workers-nodes.txt), [test runs](evidence/integration-run-two-workers.log). Log times are UTC; the PipeCD screenshots show +01:00.
+
+### Releases through PipeCD
+
+"Captured on" is the worker of the live machine whose point was used. "Started on" is the worker of the machines made from that point or from its data disk.
+
+| Deployment | Time | What happened | Captured on | Started on |
+| - | - | - | - | - |
+| b057aaf5, v1 | 10:02 | First deployment; nothing to capture. | none | worker-0 |
+| e472ef43, v2.2 | 10:03–10:04 | Rehearsed (14 s), passed 11 canary checks, promoted and approved. | worker-0 | worker-1 |
+| f500e5ad, v2.3 | 10:06–10:08 | Promoted on worker-1, then cancelled with rollback. v2.2 was restored from its point and the main port routed to it in **1.112 s** (1.025 s to start the machine, 4 ms to route). | worker-1 | worker-1 (v2.3), **worker-0** (rollback) |
+| 54565f5e, v2.4 | 10:12 | The dress rehearsal failed: `GET /receipts answered 500`. The main port did not move. | worker-0 | worker-1 |
+| 0b939509, `VIRTAX_RESTORE` to v1 | 10:14 | Restored and routed in **1.105 s**. | worker-0 | worker-1 |
+| aedc516b, `VIRTAX_RESTORE` to v2.2 | 10:15 | Restored and routed in **908 ms**. | worker-0 | worker-1 |
+| 4a89f695, v2.4 | 10:30 | The dress rehearsal failed the same way. The lists taken afterwards show no machine, point, disk or network of the rehearsal. | worker-1 | worker-0 |
+| 311a98cf, v2.2 | 10:31–10:32 | Rehearsed (12 s), passed 11 canary checks, promoted and approved. | worker-1 | worker-0 |
+
+The main port stayed `192.168.77.12:30980` throughout. Asked from the physical host, outside the cluster, it answered with the expected version after each of these deployments except the first. A payment made on v2.2 on worker-1 was still there after the rollback to worker-0 (`PayLane v2.2, ledger schema 2, 6 payments`).
+
+### Integration tests
+
+`TestRealTwoWorkers` releases v2.2 from worker-0 to worker-1, then rolls v2.3 back to worker-0 from a point captured on worker-1.
+
+| Runs | Plugin | Result |
+| - | - | - |
+| 1 | `a7c55b0` | **Failed**: `wget: download timed out` |
+| 2–4 | `a7c55b0` | Passed |
+| 5 | `d41cdd4` | Passed. The exit line is missing because the loop was stopped after this run. |
+| 6–8 | `2c52726` | Passed |
+
+**Run 1 failed on the cluster's layout, not on the plugin.** The public ports were on `192.168.77.10`, the control node's own address, and virtax lets no machine reach a node's own address. The test's client is a machine, so its request timed out. A request from outside the cluster to a port on that address had worked. The ports were given an address of their own, `192.168.77.12`, and the next 7 runs passed.
+
+In those 7 runs, restoring the point on the other worker and routing the main port took **800 ms to 1.075 s**.
+
+`TestReal`, which does not force placement, passed 2 of 2 runs on `2c52726`. Its rollbacks restored on worker-0 a point captured on worker-0, in 1.219 s and 1.265 s. So restores on this cluster were about as slow without crossing workers.
+
+### By hand with `vx`
+
+One machine on each worker, on the same network. Each was captured and started on the other worker:
+
+| Captured on | Started on | Capture | Until the point was ready | Disk copy, create, until running |
+| - | - | - | - | - |
+| worker-0 | worker-1 | 14 ms | 746 ms more | 830 ms |
+| worker-1 | worker-0 | 17 ms | 805 ms more | 1012 ms |
+
+The times include the `vx` calls. Both copies carried on from the captured memory: a file in `/dev/shm` was there, the uptime continued (15.42 s before the capture, 16.00 s in the copy; 14.45 s and 15.13 s the other way), and a 20 MiB file had the same checksum. The two machines also reached each other across workers, by ping and by a 20 MiB download in each direction (0.37 s and 0.40 s).
+
+### Screenshots
+
+- ![tw nodes](evidence/screenshots/tw-nodes.png) The nodes. Saved `vx node list` output rendered as an image, not a terminal capture.
+- ![tw rehearse](evidence/screenshots/tw-p2-rehearse-cross.png) e472ef43: v1 is captured on worker-0 and v2.2 rehearsed on worker-1.
+- ![tw promote](evidence/screenshots/tw-p2-promote-cross.png) e472ef43: the main port moves to worker-1.
+- ![tw point](evidence/screenshots/tw-p3-point.png) f500e5ad: the rollback point, captured on worker-1.
+- ![tw rollback](evidence/screenshots/tw-p3-rollback-cross.png) f500e5ad: that point started on worker-0.
+- ![tw v2.4](evidence/screenshots/tw-p4-dress-rehearsal-failed.png) 54565f5e: the dress rehearsal failing on worker-1.
+- ![tw restore](evidence/screenshots/tw-p5-restore-cross.png) 0b939509: v1, captured on worker-0, restored on worker-1.
+- ![tw v2.4 again](evidence/screenshots/tw-p6-dress-rehearsal-failed-2c52726.png) 4a89f695: the dress rehearsal failing on worker-0.
+- ![tw deployments](evidence/screenshots/tw-deployments.png) The eight deployments.
+- ![tw machines](evidence/screenshots/tw-vx-machines.png) Machines during the release of v2.2 and the rollback of v2.3. Saved `vx machine list` output rendered as an image, not a terminal capture.
+
+### What this does not show
+
+- **Surviving the loss of a server.** All hosts were on one physical host and the store was a single copy. Stopping a worker was not tried.
+- **Moving or draining a running machine.** Not tried.
+- **Which worker virtax picks by itself in a release.** Placement was forced in every PipeCD release.
+- **The cost of crossing workers.** About 1 s here against 272 ms on the single node is not a like-for-like comparison: the storage, the hosts and the nesting of virtual machines differ.
+- **The wait for a held disk.** The plugin retries when virtax says a worker has not let go of a disk yet. No log of this run shows that happening, so only the unit tests cover it.
+- **v2.1 and v2.5 through PipeCD.** Neither was released in this run. `TestReal` covers v2.1's memory limit.
+
 ## The new rehearsal on the real cluster
 
 Checked on the cluster with `vx` and the integration test:
