@@ -1,4 +1,3 @@
-53771 /bin/sh -c pkill -u boxd -f "^/bin/bash /home/boxd/u030/vxwatch.sh" ; pgrep -af vxwatch; . ~/u030/env.sh run() { echo "\$ vx $*"; vx "$@" 2>&1; } echo "# after the PipeCD run, $(date -u +%FT%TZ)"; run version; run cluster version; run node list; run machine list; run point list; run disk list; run port list; run network list M=$(vx port list --json | jq -r .ports[0].to.machine); run machine exec $M -- wget -qO- 127.0.0.1:8080/; echo; run machine exec $M -- wget -qO- 127.0.0.1:8080/healthz; echo echo "\$ git -C ~/apps log --oneline -6"; git -C ~/apps log --oneline -6; echo "\$ systemctl is-active piped virtax-control virtax-ingress virtax-worker virtax-storage"; systemctl is-active piped virtax-control virtax-ingress virtax-worker virtax-storage; git -C ~/apps status --short
 # after the PipeCD run, 2027-01-01T09:10:49Z
 $ vx version
 vx 0.1.30, built from ffa62d95155b3dc170f036f0379750c07e4de904.

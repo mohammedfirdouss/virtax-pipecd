@@ -208,7 +208,7 @@ Run on 1 Jan 2027 (UTC) on the same cluster, after upgrading it from virtax 0.1.
 VIRTAX_CANARY: FAILED: check 1: tunnel to mch_6b911d49bfbf2b752f02:8080: rpc error: code = NotFound desc = nothing listens there inside the machine
 ```
 
-The fault was in the plugin. virtax reports a machine as running before the app in it has opened its port, and the canary made its first check without waiting for the app, so a good version could fail. Run 3 passed because the app was up in time. Logs: [1](evidence/integration-run-0.1.30-try1.log), [2](evidence/integration-run-0.1.30-try2.log), [3](evidence/integration-run-0.1.30-try3.log), [4](evidence/integration-run-0.1.30-try4.log).
+The fault was in the plugin. virtax reports a machine as running before the app in it has opened its port, and the canary made its first check without waiting for the app, so a good version could fail. Run 3 passed, probably because the app was up in time. Logs: [1](evidence/integration-run-0.1.30-try1.log), [2](evidence/integration-run-0.1.30-try2.log), [3](evidence/integration-run-0.1.30-try3.log), [4](evidence/integration-run-0.1.30-try4.log).
 
 The fix (`05da564`) makes `VIRTAX_CANARY` and `VIRTAX_PROMOTE` wait until something in the machine listens on the app's port before they route a port to it. **After the fix, 6 of 6 runs passed**, 74 to 75 s each: [integration-run-0.1.30-fixed.log](evidence/integration-run-0.1.30-fixed.log).
 
@@ -218,7 +218,7 @@ The plugin with the fix then ran five deployments through PipeCD. Stage logs: [p
 | - | - |
 | 642a1e2b, v2.4 | The dress rehearsal failed: `GET /receipts answered 500`. The main port never moved, v2.2 kept serving, and nothing of the rehearsal was left. |
 | d83a4e9c, `VIRTAX_RESTORE` to v2.2 | Started from a point captured on virtax 0.1.27, in 677 ms. |
-| 33f5d0bf, v2.3 | Passed every stage (11 canary checks, 0 of 110 requests failed), was approved, and served the 6 payments. |
+| 33f5d0bf, v2.3 | Passed every stage (11 canary checks, 0 of 110 requests failed), and was approved. |
 | 6d3d9454, `VIRTAX_RESTORE` to v2.2 | Started from the point captured before v2.3, on 0.1.30, in 475 ms. |
 | 0b2d1b3d, v2.2 | The release pipeline put back. Passed every stage and was approved; v2.2 is live. |
 
