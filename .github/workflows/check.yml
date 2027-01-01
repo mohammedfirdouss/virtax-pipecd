@@ -24,4 +24,4 @@ jobs:
       - name: Vet the integration test
         run: go vet -tags integration ./plugin
       - name: Shellcheck
-        run: shellcheck -S warning demo/*.sh demo/paylane/*.sh scripts/*.sh scripts/pipecd/*.sh
+        run: shellcheck -S warning demo/*.sh demo/paylane/*.sh scripts/*.sh scripts/pipecd/*.sh scripts/two-workers/*.sh
