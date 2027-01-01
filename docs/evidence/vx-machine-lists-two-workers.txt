@@ -1,0 +1,1045 @@
+--- 2027-01-01 10:01:18.502 UTC  recording started: a poll every 0.5 s, an entry on every change. vx 0.1.30, built from ffa62d95155b3dc170f036f0379750c07e4de904.
+--- 2027-01-01 10:01:18.508 UTC
+$ vx machine list
+No machines.
+$ vx point list
+No points.
+$ vx disk list
+No disks.
+$ vx port list
+No public ports.
+$ vx node list
+NAME       KIND     ARCHITECTURE  ADDRESS        MEMBERSHIP  PLACEMENT  HEALTH  BUILD             RULES
+ctl-0      control  x86-64        192.168.77.10                                 dba406df9d07b3d9  5-16
+ingress-0  ingress  x86-64        192.168.77.11  serving                alive   dba406df9d07b3d9  5-16
+worker-0   worker   x86-64        192.168.77.20  serving     included   alive   dba406df9d07b3d9  5-16
+worker-1   worker   x86-64        192.168.77.21  serving     included   alive   dba406df9d07b3d9  5-16
+=== 2027-01-01 10:01:20 UTC  P1 start: exclude worker-1, release v1 (the first release)
+--- 2027-01-01 10:01:20.594 UTC
+$ vx machine list
+No machines.
+$ vx node list
+NAME       KIND     ARCHITECTURE  ADDRESS        MEMBERSHIP  PLACEMENT  HEALTH  BUILD             RULES
+ctl-0      control  x86-64        192.168.77.10                                 dba406df9d07b3d9  5-16
+ingress-0  ingress  x86-64        192.168.77.11  serving                alive   dba406df9d07b3d9  5-16
+worker-0   worker   x86-64        192.168.77.20  serving     included   alive   dba406df9d07b3d9  5-16
+worker-1   worker   x86-64        192.168.77.21  serving     excluded   alive   dba406df9d07b3d9  5-16
+--- 2027-01-01 10:02:11.418 UTC
+$ vx machine list
+No machines.
+$ vx disk list
+ID                        NAME                   SIZE    STATE   IMAGE
+dsk_36fb477ee973c1efa520  paylane-b057aaf5-data  64 MiB  making
+--- 2027-01-01 10:02:12.962 UTC
+$ vx machine list
+No machines.
+$ vx disk list
+ID                        NAME                   SIZE    STATE   IMAGE
+dsk_36fb477ee973c1efa520  paylane-b057aaf5-data  64 MiB  ready
+dsk_656450597353ceabec2b  paylane-b057aaf5-boot  0 B     making
+--- 2027-01-01 10:02:14.507 UTC
+$ vx machine list
+ID                        NAME              KIND  PHASE              CPUS  MEMORY   WORKER
+mch_5f71dd2efa6af5db7f16  paylane-b057aaf5  oci   stopped → running  1     512 MiB  worker-0
+$ vx disk list
+ID                        NAME                   SIZE    STATE  IMAGE
+dsk_36fb477ee973c1efa520  paylane-b057aaf5-data  64 MiB  ready
+dsk_656450597353ceabec2b  paylane-b057aaf5-boot  10 GiB  ready  192.168.77.10:5000/paylane:v1
+--- 2027-01-01 10:02:19.702 UTC
+$ vx machine list
+ID                        NAME              KIND  PHASE    CPUS  MEMORY   WORKER
+mch_5f71dd2efa6af5db7f16  paylane-b057aaf5  oci   running  1     512 MiB  worker-0
+$ vx port list
+ID                        NAME          ADDRESS                  TO                                  FROM
+prt_253250ca5a476fcd1191  paylane-main  192.168.77.12:30980/tcp  mch_5f71dd2efa6af5db7f16:eth0:8080  everyone
+=== 2027-01-01 10:02:33 UTC  P1 end
+=== 2027-01-01 10:02:33 UTC  P2 start: include worker-1, exclude worker-0, release v2.2
+--- 2027-01-01 10:02:34.102 UTC
+$ vx machine list
+ID                        NAME              KIND  PHASE    CPUS  MEMORY   WORKER
+mch_5f71dd2efa6af5db7f16  paylane-b057aaf5  oci   running  1     512 MiB  worker-0
+$ vx node list
+NAME       KIND     ARCHITECTURE  ADDRESS        MEMBERSHIP  PLACEMENT  HEALTH  BUILD             RULES
+ctl-0      control  x86-64        192.168.77.10                                 dba406df9d07b3d9  5-16
+ingress-0  ingress  x86-64        192.168.77.11  serving                alive   dba406df9d07b3d9  5-16
+worker-0   worker   x86-64        192.168.77.20  serving     excluded   alive   dba406df9d07b3d9  5-16
+worker-1   worker   x86-64        192.168.77.21  serving     included   alive   dba406df9d07b3d9  5-16
+--- 2027-01-01 10:03:07.990 UTC
+$ vx machine list
+ID                        NAME              KIND  PHASE    CPUS  MEMORY   WORKER
+mch_5f71dd2efa6af5db7f16  paylane-b057aaf5  oci   running  1     512 MiB  worker-0
+$ vx point list
+ID                        NAME                       MACHINE                   KIND  READY
+pnt_99397414bbca24fc586d  paylane-rehearse-e472ef43  mch_5f71dd2efa6af5db7f16  oci   no
+$ vx disk list
+ID                        NAME                   SIZE    STATE   IMAGE
+dsk_36fb477ee973c1efa520  paylane-b057aaf5-data  64 MiB  ready
+dsk_656450597353ceabec2b  paylane-b057aaf5-boot  10 GiB  ready   192.168.77.10:5000/paylane:v1
+dsk_6300a8c18a21108187ff                         10 GiB  frozen  192.168.77.10:5000/paylane:v1
+dsk_081cc528869b9f3a422e                         64 MiB  frozen
+--- 2027-01-01 10:03:08.509 UTC
+$ vx machine list
+ID                        NAME              KIND  PHASE    CPUS  MEMORY   WORKER
+mch_5f71dd2efa6af5db7f16  paylane-b057aaf5  oci   running  1     512 MiB  worker-0
+$ vx point list
+ID                        NAME                       MACHINE                   KIND  READY
+pnt_99397414bbca24fc586d  paylane-rehearse-e472ef43  mch_5f71dd2efa6af5db7f16  oci   yes
+$ vx disk list
+ID                        NAME                            SIZE    STATE   IMAGE
+dsk_36fb477ee973c1efa520  paylane-b057aaf5-data           64 MiB  ready
+dsk_656450597353ceabec2b  paylane-b057aaf5-boot           10 GiB  ready   192.168.77.10:5000/paylane:v1
+dsk_6300a8c18a21108187ff                                  10 GiB  frozen  192.168.77.10:5000/paylane:v1
+dsk_081cc528869b9f3a422e                                  64 MiB  frozen
+dsk_3055476b2b115ae7f4b6  paylane-rehearse-e472ef43-data  64 MiB  ready
+dsk_365ee4d17e97627545aa  paylane-rehearse-e472ef43-boot  0 B     making
+--- 2027-01-01 10:03:10.065 UTC
+$ vx machine list
+ID                        NAME                       KIND  PHASE              CPUS  MEMORY   WORKER
+mch_5f71dd2efa6af5db7f16  paylane-b057aaf5           oci   running            1     512 MiB  worker-0
+mch_3f09c1aaed4350bcdc5e  paylane-rehearse-e472ef43  oci   stopped → running  1     512 MiB  worker-1
+$ vx disk list
+ID                        NAME                            SIZE    STATE   IMAGE
+dsk_36fb477ee973c1efa520  paylane-b057aaf5-data           64 MiB  ready
+dsk_656450597353ceabec2b  paylane-b057aaf5-boot           10 GiB  ready   192.168.77.10:5000/paylane:v1
+dsk_6300a8c18a21108187ff                                  10 GiB  frozen  192.168.77.10:5000/paylane:v1
+dsk_081cc528869b9f3a422e                                  64 MiB  frozen
+dsk_3055476b2b115ae7f4b6  paylane-rehearse-e472ef43-data  64 MiB  ready
+dsk_365ee4d17e97627545aa  paylane-rehearse-e472ef43-boot  10 GiB  ready   192.168.77.10:5000/paylane:v2.2
+--- 2027-01-01 10:03:15.721 UTC
+$ vx machine list
+ID                        NAME                       KIND  PHASE              CPUS  MEMORY   WORKER
+mch_5f71dd2efa6af5db7f16  paylane-b057aaf5           oci   running            1     512 MiB  worker-0
+mch_3f09c1aaed4350bcdc5e  paylane-rehearse-e472ef43  oci   running → stopped  1     512 MiB  worker-1
+--- 2027-01-01 10:03:16.239 UTC
+$ vx machine list
+ID                        NAME                             KIND  PHASE              CPUS  MEMORY   WORKER
+mch_5f71dd2efa6af5db7f16  paylane-b057aaf5                 oci   running            1     512 MiB  worker-0
+mch_f1e2e14eb595a5b71509  paylane-rehearse-e472ef43-serve  oci   stopped → running  1     512 MiB  worker-1
+$ vx disk list
+ID                        NAME                                  SIZE    STATE   IMAGE
+dsk_36fb477ee973c1efa520  paylane-b057aaf5-data                 64 MiB  ready
+dsk_656450597353ceabec2b  paylane-b057aaf5-boot                 10 GiB  ready   192.168.77.10:5000/paylane:v1
+dsk_6300a8c18a21108187ff                                        10 GiB  frozen  192.168.77.10:5000/paylane:v1
+dsk_081cc528869b9f3a422e                                        64 MiB  frozen
+dsk_3055476b2b115ae7f4b6  paylane-rehearse-e472ef43-data        64 MiB  ready
+dsk_365ee4d17e97627545aa  paylane-rehearse-e472ef43-boot        10 GiB  ready   192.168.77.10:5000/paylane:v2.2
+dsk_cd6508581c58b29e6c1d  paylane-rehearse-e472ef43-serve-boot  10 GiB  ready   192.168.77.10:5000/paylane:v2.2
+--- 2027-01-01 10:03:21.919 UTC
+$ vx machine list
+ID                        NAME                             KIND  PHASE    CPUS  MEMORY   WORKER
+mch_5f71dd2efa6af5db7f16  paylane-b057aaf5                 oci   running  1     512 MiB  worker-0
+mch_f1e2e14eb595a5b71509  paylane-rehearse-e472ef43-serve  oci   stopped  1     512 MiB
+--- 2027-01-01 10:03:22.437 UTC
+$ vx machine list
+ID                        NAME              KIND  PHASE    CPUS  MEMORY   WORKER
+mch_5f71dd2efa6af5db7f16  paylane-b057aaf5  oci   running  1     512 MiB  worker-0
+$ vx point list
+No points.
+$ vx disk list
+ID                        NAME                   SIZE    STATE  IMAGE
+dsk_36fb477ee973c1efa520  paylane-b057aaf5-data  64 MiB  ready
+dsk_656450597353ceabec2b  paylane-b057aaf5-boot  10 GiB  ready  192.168.77.10:5000/paylane:v1
+--- 2027-01-01 10:03:27.066 UTC
+$ vx machine list
+ID                        NAME              KIND  PHASE    CPUS  MEMORY   WORKER
+mch_5f71dd2efa6af5db7f16  paylane-b057aaf5  oci   running  1     512 MiB  worker-0
+$ vx point list
+ID                        NAME                     MACHINE                   KIND  READY
+pnt_74e13462f85a045faaf8  paylane-before-e472ef43  mch_5f71dd2efa6af5db7f16  oci   yes
+$ vx disk list
+ID                        NAME                   SIZE    STATE   IMAGE
+dsk_36fb477ee973c1efa520  paylane-b057aaf5-data  64 MiB  ready
+dsk_656450597353ceabec2b  paylane-b057aaf5-boot  10 GiB  ready   192.168.77.10:5000/paylane:v1
+dsk_f709e6fcd63d0dbb9a32                         10 GiB  frozen  192.168.77.10:5000/paylane:v1
+dsk_14ee1fc67e4da7a28fd0                         64 MiB  frozen
+--- 2027-01-01 10:03:31.708 UTC
+$ vx machine list
+ID                        NAME              KIND  PHASE    CPUS  MEMORY   WORKER
+mch_5f71dd2efa6af5db7f16  paylane-b057aaf5  oci   running  1     512 MiB  worker-0
+$ vx point list
+ID                        NAME                     MACHINE                   KIND  READY
+pnt_74e13462f85a045faaf8  paylane-before-e472ef43  mch_5f71dd2efa6af5db7f16  oci   yes
+pnt_3036ce244d27fe62ffc4  paylane-e472ef43-data    mch_5f71dd2efa6af5db7f16  oci   no
+$ vx disk list
+ID                        NAME                   SIZE    STATE   IMAGE
+dsk_36fb477ee973c1efa520  paylane-b057aaf5-data  64 MiB  ready
+dsk_656450597353ceabec2b  paylane-b057aaf5-boot  10 GiB  ready   192.168.77.10:5000/paylane:v1
+dsk_f709e6fcd63d0dbb9a32                         10 GiB  frozen  192.168.77.10:5000/paylane:v1
+dsk_14ee1fc67e4da7a28fd0                         64 MiB  frozen
+dsk_f8c9c4a9c9f7437dc801                         10 GiB  frozen  192.168.77.10:5000/paylane:v1
+dsk_93314d85da0e8454e119                         64 MiB  frozen
+--- 2027-01-01 10:03:32.232 UTC
+$ vx machine list
+ID                        NAME              KIND  PHASE    CPUS  MEMORY   WORKER
+mch_5f71dd2efa6af5db7f16  paylane-b057aaf5  oci   running  1     512 MiB  worker-0
+$ vx point list
+ID                        NAME                     MACHINE                   KIND  READY
+pnt_74e13462f85a045faaf8  paylane-before-e472ef43  mch_5f71dd2efa6af5db7f16  oci   yes
+$ vx disk list
+ID                        NAME                   SIZE    STATE   IMAGE
+dsk_36fb477ee973c1efa520  paylane-b057aaf5-data  64 MiB  ready
+dsk_656450597353ceabec2b  paylane-b057aaf5-boot  10 GiB  ready   192.168.77.10:5000/paylane:v1
+dsk_f709e6fcd63d0dbb9a32                         10 GiB  frozen  192.168.77.10:5000/paylane:v1
+dsk_14ee1fc67e4da7a28fd0                         64 MiB  frozen
+dsk_c232843f9b3303abef73  paylane-e472ef43-data  64 MiB  ready
+dsk_9f73d2b80a809a37df4b  paylane-e472ef43-boot  0 B     making
+--- 2027-01-01 10:03:33.786 UTC
+$ vx machine list
+ID                        NAME              KIND  PHASE              CPUS  MEMORY   WORKER
+mch_5f71dd2efa6af5db7f16  paylane-b057aaf5  oci   running            1     512 MiB  worker-0
+mch_3542f8a6ce332932b6f8  paylane-e472ef43  oci   stopped → running  1     512 MiB  worker-1
+$ vx disk list
+ID                        NAME                   SIZE    STATE   IMAGE
+dsk_36fb477ee973c1efa520  paylane-b057aaf5-data  64 MiB  ready
+dsk_656450597353ceabec2b  paylane-b057aaf5-boot  10 GiB  ready   192.168.77.10:5000/paylane:v1
+dsk_f709e6fcd63d0dbb9a32                         10 GiB  frozen  192.168.77.10:5000/paylane:v1
+dsk_14ee1fc67e4da7a28fd0                         64 MiB  frozen
+dsk_c232843f9b3303abef73  paylane-e472ef43-data  64 MiB  ready
+dsk_9f73d2b80a809a37df4b  paylane-e472ef43-boot  10 GiB  ready   192.168.77.10:5000/paylane:v2.2
+--- 2027-01-01 10:03:39.439 UTC
+$ vx machine list
+ID                        NAME              KIND  PHASE    CPUS  MEMORY   WORKER
+mch_5f71dd2efa6af5db7f16  paylane-b057aaf5  oci   running  1     512 MiB  worker-0
+mch_3542f8a6ce332932b6f8  paylane-e472ef43  oci   running  1     512 MiB  worker-1
+--- 2027-01-01 10:03:39.954 UTC
+$ vx machine list
+ID                        NAME              KIND  PHASE    CPUS  MEMORY   WORKER
+mch_5f71dd2efa6af5db7f16  paylane-b057aaf5  oci   running  1     512 MiB  worker-0
+mch_3542f8a6ce332932b6f8  paylane-e472ef43  oci   running  1     512 MiB  worker-1
+$ vx port list
+ID                        NAME            ADDRESS                  TO                                  FROM
+prt_253250ca5a476fcd1191  paylane-main    192.168.77.12:30980/tcp  mch_5f71dd2efa6af5db7f16:eth0:8080  everyone
+prt_a21b9f9e7e095c4bd868  paylane-canary  192.168.77.12:31962/tcp  mch_3542f8a6ce332932b6f8:eth0:8080  everyone
+--- 2027-01-01 10:04:01.502 UTC
+$ vx machine list
+ID                        NAME              KIND  PHASE    CPUS  MEMORY   WORKER
+mch_5f71dd2efa6af5db7f16  paylane-b057aaf5  oci   running  1     512 MiB  worker-0
+mch_3542f8a6ce332932b6f8  paylane-e472ef43  oci   running  1     512 MiB  worker-1
+$ vx port list
+ID                        NAME            ADDRESS                  TO                                  FROM
+prt_253250ca5a476fcd1191  paylane-main    192.168.77.12:30980/tcp  mch_3542f8a6ce332932b6f8:eth0:8080  everyone
+prt_a21b9f9e7e095c4bd868  paylane-canary  192.168.77.12:31962/tcp  mch_3542f8a6ce332932b6f8:eth0:8080  everyone
+--- 2027-01-01 10:04:02.025 UTC
+$ vx machine list
+ID                        NAME              KIND  PHASE    CPUS  MEMORY   WORKER
+mch_3542f8a6ce332932b6f8  paylane-e472ef43  oci   running  1     512 MiB  worker-1
+$ vx disk list
+ID                        NAME                   SIZE    STATE   IMAGE
+dsk_f709e6fcd63d0dbb9a32                         10 GiB  frozen  192.168.77.10:5000/paylane:v1
+dsk_14ee1fc67e4da7a28fd0                         64 MiB  frozen
+dsk_c232843f9b3303abef73  paylane-e472ef43-data  64 MiB  ready
+dsk_9f73d2b80a809a37df4b  paylane-e472ef43-boot  10 GiB  ready   192.168.77.10:5000/paylane:v2.2
+$ vx port list
+ID                        NAME          ADDRESS                  TO                                  FROM
+prt_253250ca5a476fcd1191  paylane-main  192.168.77.12:30980/tcp  mch_3542f8a6ce332932b6f8:eth0:8080  everyone
+=== 2027-01-01 10:05:02 UTC  P2 end (approved in the UI)
+=== 2027-01-01 10:05:27 UTC  P3 start: only worker-1 included, release v2.3
+--- 2027-01-01 10:06:07.785 UTC
+$ vx machine list
+ID                        NAME              KIND  PHASE    CPUS  MEMORY   WORKER
+mch_3542f8a6ce332932b6f8  paylane-e472ef43  oci   running  1     512 MiB  worker-1
+$ vx point list
+ID                        NAME                       MACHINE                   KIND  READY
+pnt_74e13462f85a045faaf8  paylane-before-e472ef43    mch_5f71dd2efa6af5db7f16  oci   yes
+pnt_68ca3f3f4d59d68ed9f5  paylane-rehearse-f500e5ad  mch_3542f8a6ce332932b6f8  oci   no
+$ vx disk list
+ID                        NAME                   SIZE    STATE   IMAGE
+dsk_f709e6fcd63d0dbb9a32                         10 GiB  frozen  192.168.77.10:5000/paylane:v1
+dsk_14ee1fc67e4da7a28fd0                         64 MiB  frozen
+dsk_c232843f9b3303abef73  paylane-e472ef43-data  64 MiB  ready
+dsk_9f73d2b80a809a37df4b  paylane-e472ef43-boot  10 GiB  ready   192.168.77.10:5000/paylane:v2.2
+dsk_ab47d576bbdb6e58de4b                         10 GiB  frozen  192.168.77.10:5000/paylane:v2.2
+dsk_39c9635ef2b4abd01ed2                         64 MiB  frozen
+--- 2027-01-01 10:06:08.310 UTC
+$ vx machine list
+ID                        NAME              KIND  PHASE    CPUS  MEMORY   WORKER
+mch_3542f8a6ce332932b6f8  paylane-e472ef43  oci   running  1     512 MiB  worker-1
+$ vx point list
+ID                        NAME                       MACHINE                   KIND  READY
+pnt_74e13462f85a045faaf8  paylane-before-e472ef43    mch_5f71dd2efa6af5db7f16  oci   yes
+pnt_68ca3f3f4d59d68ed9f5  paylane-rehearse-f500e5ad  mch_3542f8a6ce332932b6f8  oci   yes
+$ vx disk list
+ID                        NAME                            SIZE    STATE   IMAGE
+dsk_f709e6fcd63d0dbb9a32                                  10 GiB  frozen  192.168.77.10:5000/paylane:v1
+dsk_14ee1fc67e4da7a28fd0                                  64 MiB  frozen
+dsk_c232843f9b3303abef73  paylane-e472ef43-data           64 MiB  ready
+dsk_9f73d2b80a809a37df4b  paylane-e472ef43-boot           10 GiB  ready   192.168.77.10:5000/paylane:v2.2
+dsk_ab47d576bbdb6e58de4b                                  10 GiB  frozen  192.168.77.10:5000/paylane:v2.2
+dsk_39c9635ef2b4abd01ed2                                  64 MiB  frozen
+dsk_2ac5e13962d53cf57c57  paylane-rehearse-f500e5ad-data  64 MiB  ready
+dsk_81f65721ecc9f706209a  paylane-rehearse-f500e5ad-boot  0 B     making
+--- 2027-01-01 10:06:09.865 UTC
+$ vx machine list
+ID                        NAME                       KIND  PHASE              CPUS  MEMORY   WORKER
+mch_3542f8a6ce332932b6f8  paylane-e472ef43           oci   running            1     512 MiB  worker-1
+mch_236736c405f56f785d1c  paylane-rehearse-f500e5ad  oci   stopped → running  1     512 MiB  worker-1
+$ vx disk list
+ID                        NAME                            SIZE    STATE   IMAGE
+dsk_f709e6fcd63d0dbb9a32                                  10 GiB  frozen  192.168.77.10:5000/paylane:v1
+dsk_14ee1fc67e4da7a28fd0                                  64 MiB  frozen
+dsk_c232843f9b3303abef73  paylane-e472ef43-data           64 MiB  ready
+dsk_9f73d2b80a809a37df4b  paylane-e472ef43-boot           10 GiB  ready   192.168.77.10:5000/paylane:v2.2
+dsk_ab47d576bbdb6e58de4b                                  10 GiB  frozen  192.168.77.10:5000/paylane:v2.2
+dsk_39c9635ef2b4abd01ed2                                  64 MiB  frozen
+dsk_2ac5e13962d53cf57c57  paylane-rehearse-f500e5ad-data  64 MiB  ready
+dsk_81f65721ecc9f706209a  paylane-rehearse-f500e5ad-boot  10 GiB  ready   192.168.77.10:5000/paylane:v2.3
+--- 2027-01-01 10:06:15.526 UTC
+$ vx machine list
+ID                        NAME                       KIND  PHASE              CPUS  MEMORY   WORKER
+mch_3542f8a6ce332932b6f8  paylane-e472ef43           oci   running            1     512 MiB  worker-1
+mch_236736c405f56f785d1c  paylane-rehearse-f500e5ad  oci   running → stopped  1     512 MiB  worker-1
+--- 2027-01-01 10:06:16.045 UTC
+$ vx machine list
+ID                        NAME                             KIND  PHASE              CPUS  MEMORY   WORKER
+mch_3542f8a6ce332932b6f8  paylane-e472ef43                 oci   running            1     512 MiB  worker-1
+mch_e12513847f0e863a9194  paylane-rehearse-f500e5ad-serve  oci   stopped → running  1     512 MiB  worker-1
+$ vx disk list
+ID                        NAME                                  SIZE    STATE   IMAGE
+dsk_f709e6fcd63d0dbb9a32                                        10 GiB  frozen  192.168.77.10:5000/paylane:v1
+dsk_14ee1fc67e4da7a28fd0                                        64 MiB  frozen
+dsk_c232843f9b3303abef73  paylane-e472ef43-data                 64 MiB  ready
+dsk_9f73d2b80a809a37df4b  paylane-e472ef43-boot                 10 GiB  ready   192.168.77.10:5000/paylane:v2.2
+dsk_ab47d576bbdb6e58de4b                                        10 GiB  frozen  192.168.77.10:5000/paylane:v2.2
+dsk_39c9635ef2b4abd01ed2                                        64 MiB  frozen
+dsk_2ac5e13962d53cf57c57  paylane-rehearse-f500e5ad-data        64 MiB  ready
+dsk_81f65721ecc9f706209a  paylane-rehearse-f500e5ad-boot        10 GiB  ready   192.168.77.10:5000/paylane:v2.3
+dsk_876fdacc47a4dcaf8679  paylane-rehearse-f500e5ad-serve-boot  10 GiB  ready   192.168.77.10:5000/paylane:v2.3
+--- 2027-01-01 10:06:21.209 UTC
+$ vx machine list
+ID                        NAME                             KIND  PHASE    CPUS  MEMORY   WORKER
+mch_3542f8a6ce332932b6f8  paylane-e472ef43                 oci   running  1     512 MiB  worker-1
+mch_e12513847f0e863a9194  paylane-rehearse-f500e5ad-serve  oci   running  1     512 MiB  worker-1
+--- 2027-01-01 10:06:21.724 UTC
+$ vx machine list
+ID                        NAME                             KIND  PHASE    CPUS  MEMORY   WORKER
+mch_3542f8a6ce332932b6f8  paylane-e472ef43                 oci   running  1     512 MiB  worker-1
+mch_e12513847f0e863a9194  paylane-rehearse-f500e5ad-serve  oci   stopped  1     512 MiB
+--- 2027-01-01 10:06:22.240 UTC
+$ vx machine list
+ID                        NAME              KIND  PHASE    CPUS  MEMORY   WORKER
+mch_3542f8a6ce332932b6f8  paylane-e472ef43  oci   running  1     512 MiB  worker-1
+$ vx point list
+ID                        NAME                     MACHINE                   KIND  READY
+pnt_74e13462f85a045faaf8  paylane-before-e472ef43  mch_5f71dd2efa6af5db7f16  oci   yes
+$ vx disk list
+ID                        NAME                   SIZE    STATE   IMAGE
+dsk_f709e6fcd63d0dbb9a32                         10 GiB  frozen  192.168.77.10:5000/paylane:v1
+dsk_14ee1fc67e4da7a28fd0                         64 MiB  frozen
+dsk_c232843f9b3303abef73  paylane-e472ef43-data  64 MiB  ready
+dsk_9f73d2b80a809a37df4b  paylane-e472ef43-boot  10 GiB  ready   192.168.77.10:5000/paylane:v2.2
+--- 2027-01-01 10:06:26.876 UTC
+$ vx machine list
+ID                        NAME              KIND  PHASE    CPUS  MEMORY   WORKER
+mch_3542f8a6ce332932b6f8  paylane-e472ef43  oci   running  1     512 MiB  worker-1
+$ vx point list
+ID                        NAME                     MACHINE                   KIND  READY
+pnt_74e13462f85a045faaf8  paylane-before-e472ef43  mch_5f71dd2efa6af5db7f16  oci   yes
+pnt_8da42734efe1888726e9  paylane-before-f500e5ad  mch_3542f8a6ce332932b6f8  oci   no
+$ vx disk list
+ID                        NAME                   SIZE    STATE   IMAGE
+dsk_f709e6fcd63d0dbb9a32                         10 GiB  frozen  192.168.77.10:5000/paylane:v1
+dsk_14ee1fc67e4da7a28fd0                         64 MiB  frozen
+dsk_c232843f9b3303abef73  paylane-e472ef43-data  64 MiB  ready
+dsk_9f73d2b80a809a37df4b  paylane-e472ef43-boot  10 GiB  ready   192.168.77.10:5000/paylane:v2.2
+dsk_25064cfedbc690a42924                         10 GiB  frozen  192.168.77.10:5000/paylane:v2.2
+dsk_4c4b1416c4d9619f98f3                         64 MiB  frozen
+--- 2027-01-01 10:06:27.401 UTC
+$ vx machine list
+ID                        NAME              KIND  PHASE    CPUS  MEMORY   WORKER
+mch_3542f8a6ce332932b6f8  paylane-e472ef43  oci   running  1     512 MiB  worker-1
+$ vx point list
+ID                        NAME                     MACHINE                   KIND  READY
+pnt_74e13462f85a045faaf8  paylane-before-e472ef43  mch_5f71dd2efa6af5db7f16  oci   yes
+pnt_8da42734efe1888726e9  paylane-before-f500e5ad  mch_3542f8a6ce332932b6f8  oci   yes
+--- 2027-01-01 10:06:32.024 UTC
+$ vx machine list
+ID                        NAME              KIND  PHASE    CPUS  MEMORY   WORKER
+mch_3542f8a6ce332932b6f8  paylane-e472ef43  oci   running  1     512 MiB  worker-1
+$ vx disk list
+ID                        NAME                   SIZE    STATE   IMAGE
+dsk_f709e6fcd63d0dbb9a32                         10 GiB  frozen  192.168.77.10:5000/paylane:v1
+dsk_14ee1fc67e4da7a28fd0                         64 MiB  frozen
+dsk_c232843f9b3303abef73  paylane-e472ef43-data  64 MiB  ready
+dsk_9f73d2b80a809a37df4b  paylane-e472ef43-boot  10 GiB  ready   192.168.77.10:5000/paylane:v2.2
+dsk_25064cfedbc690a42924                         10 GiB  frozen  192.168.77.10:5000/paylane:v2.2
+dsk_4c4b1416c4d9619f98f3                         64 MiB  frozen
+dsk_d009d0f1e9375e02938d  paylane-f500e5ad-data  64 MiB  ready
+dsk_c80c2a6a77962ab141f7  paylane-f500e5ad-boot  0 B     making
+--- 2027-01-01 10:06:33.576 UTC
+$ vx machine list
+ID                        NAME              KIND  PHASE              CPUS  MEMORY   WORKER
+mch_3542f8a6ce332932b6f8  paylane-e472ef43  oci   running            1     512 MiB  worker-1
+mch_ecdda16ab81286e43767  paylane-f500e5ad  oci   stopped → running  1     512 MiB  worker-1
+$ vx disk list
+ID                        NAME                   SIZE    STATE   IMAGE
+dsk_f709e6fcd63d0dbb9a32                         10 GiB  frozen  192.168.77.10:5000/paylane:v1
+dsk_14ee1fc67e4da7a28fd0                         64 MiB  frozen
+dsk_c232843f9b3303abef73  paylane-e472ef43-data  64 MiB  ready
+dsk_9f73d2b80a809a37df4b  paylane-e472ef43-boot  10 GiB  ready   192.168.77.10:5000/paylane:v2.2
+dsk_25064cfedbc690a42924                         10 GiB  frozen  192.168.77.10:5000/paylane:v2.2
+dsk_4c4b1416c4d9619f98f3                         64 MiB  frozen
+dsk_d009d0f1e9375e02938d  paylane-f500e5ad-data  64 MiB  ready
+dsk_c80c2a6a77962ab141f7  paylane-f500e5ad-boot  10 GiB  ready   192.168.77.10:5000/paylane:v2.3
+--- 2027-01-01 10:06:38.734 UTC
+$ vx machine list
+ID                        NAME              KIND  PHASE    CPUS  MEMORY   WORKER
+mch_3542f8a6ce332932b6f8  paylane-e472ef43  oci   running  1     512 MiB  worker-1
+mch_ecdda16ab81286e43767  paylane-f500e5ad  oci   running  1     512 MiB  worker-1
+--- 2027-01-01 10:06:39.244 UTC
+$ vx machine list
+ID                        NAME              KIND  PHASE    CPUS  MEMORY   WORKER
+mch_3542f8a6ce332932b6f8  paylane-e472ef43  oci   running  1     512 MiB  worker-1
+mch_ecdda16ab81286e43767  paylane-f500e5ad  oci   running  1     512 MiB  worker-1
+$ vx port list
+ID                        NAME            ADDRESS                  TO                                  FROM
+prt_253250ca5a476fcd1191  paylane-main    192.168.77.12:30980/tcp  mch_3542f8a6ce332932b6f8:eth0:8080  everyone
+prt_08da32c9efe4a61051e0  paylane-canary  192.168.77.12:30174/tcp  mch_ecdda16ab81286e43767:eth0:8080  everyone
+--- 2027-01-01 10:07:01.842 UTC
+$ vx machine list
+ID                        NAME              KIND  PHASE              CPUS  MEMORY   WORKER
+mch_3542f8a6ce332932b6f8  paylane-e472ef43  oci   running → stopped  1     512 MiB  worker-1
+mch_ecdda16ab81286e43767  paylane-f500e5ad  oci   running            1     512 MiB  worker-1
+$ vx port list
+ID                        NAME            ADDRESS                  TO                                  FROM
+prt_253250ca5a476fcd1191  paylane-main    192.168.77.12:30980/tcp  mch_ecdda16ab81286e43767:eth0:8080  everyone
+prt_08da32c9efe4a61051e0  paylane-canary  192.168.77.12:30174/tcp  mch_ecdda16ab81286e43767:eth0:8080  everyone
+--- 2027-01-01 10:07:02.366 UTC
+$ vx machine list
+ID                        NAME              KIND  PHASE    CPUS  MEMORY   WORKER
+mch_ecdda16ab81286e43767  paylane-f500e5ad  oci   running  1     512 MiB  worker-1
+$ vx disk list
+ID                        NAME                   SIZE    STATE   IMAGE
+dsk_f709e6fcd63d0dbb9a32                         10 GiB  frozen  192.168.77.10:5000/paylane:v1
+dsk_14ee1fc67e4da7a28fd0                         64 MiB  frozen
+dsk_25064cfedbc690a42924                         10 GiB  frozen  192.168.77.10:5000/paylane:v2.2
+dsk_4c4b1416c4d9619f98f3                         64 MiB  frozen
+dsk_d009d0f1e9375e02938d  paylane-f500e5ad-data  64 MiB  ready
+dsk_c80c2a6a77962ab141f7  paylane-f500e5ad-boot  10 GiB  ready   192.168.77.10:5000/paylane:v2.3
+$ vx port list
+ID                        NAME          ADDRESS                  TO                                  FROM
+prt_253250ca5a476fcd1191  paylane-main  192.168.77.12:30980/tcp  mch_ecdda16ab81286e43767:eth0:8080  everyone
+=== 2027-01-01 10:07:13 UTC  P3 rollback: include worker-0, exclude worker-1, then Cancel with Rollback in the UI
+--- 2027-01-01 10:07:13.686 UTC
+$ vx machine list
+ID                        NAME              KIND  PHASE    CPUS  MEMORY   WORKER
+mch_ecdda16ab81286e43767  paylane-f500e5ad  oci   running  1     512 MiB  worker-1
+$ vx node list
+NAME       KIND     ARCHITECTURE  ADDRESS        MEMBERSHIP  PLACEMENT  HEALTH  BUILD             RULES
+ctl-0      control  x86-64        192.168.77.10                                 dba406df9d07b3d9  5-16
+ingress-0  ingress  x86-64        192.168.77.11  serving                alive   dba406df9d07b3d9  5-16
+worker-0   worker   x86-64        192.168.77.20  serving     included   alive   dba406df9d07b3d9  5-16
+worker-1   worker   x86-64        192.168.77.21  serving     excluded   alive   dba406df9d07b3d9  5-16
+--- 2027-01-01 10:08:47.636 UTC
+$ vx machine list
+ID                        NAME                      KIND  PHASE              CPUS  MEMORY   WORKER
+mch_ecdda16ab81286e43767  paylane-f500e5ad          oci   running            1     512 MiB  worker-1
+mch_a3522ae5083a31cac27a  paylane-restore-f500e5ad  oci   stopped → running  1     512 MiB  worker-0
+$ vx disk list
+ID                        NAME                           SIZE    STATE   IMAGE
+dsk_f709e6fcd63d0dbb9a32                                 10 GiB  frozen  192.168.77.10:5000/paylane:v1
+dsk_14ee1fc67e4da7a28fd0                                 64 MiB  frozen
+dsk_25064cfedbc690a42924                                 10 GiB  frozen  192.168.77.10:5000/paylane:v2.2
+dsk_4c4b1416c4d9619f98f3                                 64 MiB  frozen
+dsk_d009d0f1e9375e02938d  paylane-f500e5ad-data          64 MiB  ready
+dsk_c80c2a6a77962ab141f7  paylane-f500e5ad-boot          10 GiB  ready   192.168.77.10:5000/paylane:v2.3
+dsk_3bbef1eb38cac24d11f0  paylane-restore-f500e5ad-boot  10 GiB  ready   192.168.77.10:5000/paylane:v2.2
+dsk_4d92df628b26b3cb5e5c  paylane-restore-f500e5ad-data  64 MiB  ready
+--- 2027-01-01 10:08:48.686 UTC
+$ vx machine list
+ID                        NAME                      KIND  PHASE              CPUS  MEMORY   WORKER
+mch_ecdda16ab81286e43767  paylane-f500e5ad          oci   running → stopped  1     512 MiB  worker-1
+mch_a3522ae5083a31cac27a  paylane-restore-f500e5ad  oci   running            1     512 MiB  worker-0
+$ vx port list
+ID                        NAME          ADDRESS                  TO                                  FROM
+prt_253250ca5a476fcd1191  paylane-main  192.168.77.12:30980/tcp  mch_a3522ae5083a31cac27a:eth0:8080  everyone
+--- 2027-01-01 10:08:49.210 UTC
+$ vx machine list
+ID                        NAME                      KIND  PHASE    CPUS  MEMORY   WORKER
+mch_a3522ae5083a31cac27a  paylane-restore-f500e5ad  oci   running  1     512 MiB  worker-0
+$ vx disk list
+ID                        NAME                           SIZE    STATE   IMAGE
+dsk_f709e6fcd63d0dbb9a32                                 10 GiB  frozen  192.168.77.10:5000/paylane:v1
+dsk_14ee1fc67e4da7a28fd0                                 64 MiB  frozen
+dsk_25064cfedbc690a42924                                 10 GiB  frozen  192.168.77.10:5000/paylane:v2.2
+dsk_4c4b1416c4d9619f98f3                                 64 MiB  frozen
+dsk_3bbef1eb38cac24d11f0  paylane-restore-f500e5ad-boot  10 GiB  ready   192.168.77.10:5000/paylane:v2.2
+dsk_4d92df628b26b3cb5e5c  paylane-restore-f500e5ad-data  64 MiB  ready
+=== 2027-01-01 10:09:24 UTC  P3 end; worker-1 included again
+--- 2027-01-01 10:09:25.116 UTC
+$ vx machine list
+ID                        NAME                      KIND  PHASE    CPUS  MEMORY   WORKER
+mch_a3522ae5083a31cac27a  paylane-restore-f500e5ad  oci   running  1     512 MiB  worker-0
+$ vx node list
+NAME       KIND     ARCHITECTURE  ADDRESS        MEMBERSHIP  PLACEMENT  HEALTH  BUILD             RULES
+ctl-0      control  x86-64        192.168.77.10                                 dba406df9d07b3d9  5-16
+ingress-0  ingress  x86-64        192.168.77.11  serving                alive   dba406df9d07b3d9  5-16
+worker-0   worker   x86-64        192.168.77.20  serving     included   alive   dba406df9d07b3d9  5-16
+worker-1   worker   x86-64        192.168.77.21  serving     included   alive   dba406df9d07b3d9  5-16
+=== 2027-01-01 10:10:48 UTC  P4 start: only worker-1 included, release v2.4 (its receipts page fails)
+--- 2027-01-01 10:10:48.350 UTC
+$ vx machine list
+ID                        NAME                      KIND  PHASE    CPUS  MEMORY   WORKER
+mch_a3522ae5083a31cac27a  paylane-restore-f500e5ad  oci   running  1     512 MiB  worker-0
+$ vx node list
+NAME       KIND     ARCHITECTURE  ADDRESS        MEMBERSHIP  PLACEMENT  HEALTH  BUILD             RULES
+ctl-0      control  x86-64        192.168.77.10                                 dba406df9d07b3d9  5-16
+ingress-0  ingress  x86-64        192.168.77.11  serving                alive   dba406df9d07b3d9  5-16
+worker-0   worker   x86-64        192.168.77.20  serving     excluded   alive   dba406df9d07b3d9  5-16
+worker-1   worker   x86-64        192.168.77.21  serving     included   alive   dba406df9d07b3d9  5-16
+--- 2027-01-01 10:12:07.932 UTC
+$ vx machine list
+ID                        NAME                      KIND  PHASE    CPUS  MEMORY   WORKER
+mch_a3522ae5083a31cac27a  paylane-restore-f500e5ad  oci   running  1     512 MiB  worker-0
+$ vx point list
+ID                        NAME                       MACHINE                   KIND  READY
+pnt_74e13462f85a045faaf8  paylane-before-e472ef43    mch_5f71dd2efa6af5db7f16  oci   yes
+pnt_8da42734efe1888726e9  paylane-before-f500e5ad    mch_3542f8a6ce332932b6f8  oci   yes
+pnt_7c976172abaa6c055c4e  paylane-rehearse-54565f5e  mch_a3522ae5083a31cac27a  oci   yes
+$ vx disk list
+ID                        NAME                            SIZE    STATE   IMAGE
+dsk_f709e6fcd63d0dbb9a32                                  10 GiB  frozen  192.168.77.10:5000/paylane:v1
+dsk_14ee1fc67e4da7a28fd0                                  64 MiB  frozen
+dsk_25064cfedbc690a42924                                  10 GiB  frozen  192.168.77.10:5000/paylane:v2.2
+dsk_4c4b1416c4d9619f98f3                                  64 MiB  frozen
+dsk_3bbef1eb38cac24d11f0  paylane-restore-f500e5ad-boot   10 GiB  ready   192.168.77.10:5000/paylane:v2.2
+dsk_4d92df628b26b3cb5e5c  paylane-restore-f500e5ad-data   64 MiB  ready
+dsk_89793c5aec4fe6439f8b                                  10 GiB  frozen  192.168.77.10:5000/paylane:v2.2
+dsk_164c660354a705238008                                  64 MiB  frozen
+dsk_692127b88a6cd7d2f0c4  paylane-rehearse-54565f5e-data  64 MiB  ready
+dsk_6f5990998a71cb7ab601  paylane-rehearse-54565f5e-boot  0 B     making
+--- 2027-01-01 10:12:10.008 UTC
+$ vx machine list
+ID                        NAME                       KIND  PHASE              CPUS  MEMORY   WORKER
+mch_a3522ae5083a31cac27a  paylane-restore-f500e5ad   oci   running            1     512 MiB  worker-0
+mch_15620b59bb8668943902  paylane-rehearse-54565f5e  oci   stopped → running  1     512 MiB  worker-1
+$ vx disk list
+ID                        NAME                            SIZE    STATE   IMAGE
+dsk_f709e6fcd63d0dbb9a32                                  10 GiB  frozen  192.168.77.10:5000/paylane:v1
+dsk_14ee1fc67e4da7a28fd0                                  64 MiB  frozen
+dsk_25064cfedbc690a42924                                  10 GiB  frozen  192.168.77.10:5000/paylane:v2.2
+dsk_4c4b1416c4d9619f98f3                                  64 MiB  frozen
+dsk_3bbef1eb38cac24d11f0  paylane-restore-f500e5ad-boot   10 GiB  ready   192.168.77.10:5000/paylane:v2.2
+dsk_4d92df628b26b3cb5e5c  paylane-restore-f500e5ad-data   64 MiB  ready
+dsk_89793c5aec4fe6439f8b                                  10 GiB  frozen  192.168.77.10:5000/paylane:v2.2
+dsk_164c660354a705238008                                  64 MiB  frozen
+dsk_692127b88a6cd7d2f0c4  paylane-rehearse-54565f5e-data  64 MiB  ready
+dsk_6f5990998a71cb7ab601  paylane-rehearse-54565f5e-boot  10 GiB  ready   192.168.77.10:5000/paylane:v2.4
+--- 2027-01-01 10:12:15.153 UTC
+$ vx machine list
+ID                        NAME                       KIND  PHASE    CPUS  MEMORY   WORKER
+mch_a3522ae5083a31cac27a  paylane-restore-f500e5ad   oci   running  1     512 MiB  worker-0
+mch_15620b59bb8668943902  paylane-rehearse-54565f5e  oci   running  1     512 MiB  worker-1
+--- 2027-01-01 10:12:15.671 UTC
+$ vx machine list
+ID                        NAME                       KIND  PHASE    CPUS  MEMORY   WORKER
+mch_a3522ae5083a31cac27a  paylane-restore-f500e5ad   oci   running  1     512 MiB  worker-0
+mch_15620b59bb8668943902  paylane-rehearse-54565f5e  oci   stopped  1     512 MiB
+--- 2027-01-01 10:12:16.191 UTC
+$ vx machine list
+ID                        NAME                             KIND  PHASE              CPUS  MEMORY   WORKER
+mch_a3522ae5083a31cac27a  paylane-restore-f500e5ad         oci   running            1     512 MiB  worker-0
+mch_d8ae26a4dd2958a0be27  paylane-rehearse-54565f5e-serve  oci   stopped → running  1     512 MiB  worker-1
+$ vx disk list
+ID                        NAME                                  SIZE    STATE   IMAGE
+dsk_f709e6fcd63d0dbb9a32                                        10 GiB  frozen  192.168.77.10:5000/paylane:v1
+dsk_14ee1fc67e4da7a28fd0                                        64 MiB  frozen
+dsk_25064cfedbc690a42924                                        10 GiB  frozen  192.168.77.10:5000/paylane:v2.2
+dsk_4c4b1416c4d9619f98f3                                        64 MiB  frozen
+dsk_3bbef1eb38cac24d11f0  paylane-restore-f500e5ad-boot         10 GiB  ready   192.168.77.10:5000/paylane:v2.2
+dsk_4d92df628b26b3cb5e5c  paylane-restore-f500e5ad-data         64 MiB  ready
+dsk_89793c5aec4fe6439f8b                                        10 GiB  frozen  192.168.77.10:5000/paylane:v2.2
+dsk_164c660354a705238008                                        64 MiB  frozen
+dsk_692127b88a6cd7d2f0c4  paylane-rehearse-54565f5e-data        64 MiB  ready
+dsk_6f5990998a71cb7ab601  paylane-rehearse-54565f5e-boot        10 GiB  ready   192.168.77.10:5000/paylane:v2.4
+dsk_9937529b9a3b62e47e2c  paylane-rehearse-54565f5e-serve-boot  10 GiB  ready   192.168.77.10:5000/paylane:v2.4
+--- 2027-01-01 10:12:21.363 UTC
+$ vx machine list
+ID                        NAME                             KIND  PHASE              CPUS  MEMORY   WORKER
+mch_a3522ae5083a31cac27a  paylane-restore-f500e5ad         oci   running            1     512 MiB  worker-0
+mch_d8ae26a4dd2958a0be27  paylane-rehearse-54565f5e-serve  oci   running → stopped  1     512 MiB  worker-1
+--- 2027-01-01 10:12:21.881 UTC
+$ vx machine list
+ID                        NAME                      KIND  PHASE    CPUS  MEMORY   WORKER
+mch_a3522ae5083a31cac27a  paylane-restore-f500e5ad  oci   running  1     512 MiB  worker-0
+$ vx point list
+ID                        NAME                     MACHINE                   KIND  READY
+pnt_74e13462f85a045faaf8  paylane-before-e472ef43  mch_5f71dd2efa6af5db7f16  oci   yes
+pnt_8da42734efe1888726e9  paylane-before-f500e5ad  mch_3542f8a6ce332932b6f8  oci   yes
+$ vx disk list
+ID                        NAME                           SIZE    STATE   IMAGE
+dsk_f709e6fcd63d0dbb9a32                                 10 GiB  frozen  192.168.77.10:5000/paylane:v1
+dsk_14ee1fc67e4da7a28fd0                                 64 MiB  frozen
+dsk_25064cfedbc690a42924                                 10 GiB  frozen  192.168.77.10:5000/paylane:v2.2
+dsk_4c4b1416c4d9619f98f3                                 64 MiB  frozen
+dsk_3bbef1eb38cac24d11f0  paylane-restore-f500e5ad-boot  10 GiB  ready   192.168.77.10:5000/paylane:v2.2
+dsk_4d92df628b26b3cb5e5c  paylane-restore-f500e5ad-data  64 MiB  ready
+=== 2027-01-01 10:12:27 UTC  P4 end; worker-0 included again
+--- 2027-01-01 10:12:27.046 UTC
+$ vx machine list
+ID                        NAME                      KIND  PHASE    CPUS  MEMORY   WORKER
+mch_a3522ae5083a31cac27a  paylane-restore-f500e5ad  oci   running  1     512 MiB  worker-0
+$ vx node list
+NAME       KIND     ARCHITECTURE  ADDRESS        MEMBERSHIP  PLACEMENT  HEALTH  BUILD             RULES
+ctl-0      control  x86-64        192.168.77.10                                 dba406df9d07b3d9  5-16
+ingress-0  ingress  x86-64        192.168.77.11  serving                alive   dba406df9d07b3d9  5-16
+worker-0   worker   x86-64        192.168.77.20  serving     included   alive   dba406df9d07b3d9  5-16
+worker-1   worker   x86-64        192.168.77.21  serving     included   alive   dba406df9d07b3d9  5-16
+=== 2027-01-01 10:12:52 UTC  P5 start: only worker-1 included, VIRTAX_RESTORE of v1, whose point was captured on worker-0
+--- 2027-01-01 10:12:52.739 UTC
+$ vx machine list
+ID                        NAME                      KIND  PHASE    CPUS  MEMORY   WORKER
+mch_a3522ae5083a31cac27a  paylane-restore-f500e5ad  oci   running  1     512 MiB  worker-0
+$ vx node list
+NAME       KIND     ARCHITECTURE  ADDRESS        MEMBERSHIP  PLACEMENT  HEALTH  BUILD             RULES
+ctl-0      control  x86-64        192.168.77.10                                 dba406df9d07b3d9  5-16
+ingress-0  ingress  x86-64        192.168.77.11  serving                alive   dba406df9d07b3d9  5-16
+worker-0   worker   x86-64        192.168.77.20  serving     excluded   alive   dba406df9d07b3d9  5-16
+worker-1   worker   x86-64        192.168.77.21  serving     included   alive   dba406df9d07b3d9  5-16
+--- 2027-01-01 10:14:07.706 UTC
+$ vx machine list
+ID                        NAME                      KIND  PHASE    CPUS  MEMORY   WORKER
+mch_a3522ae5083a31cac27a  paylane-restore-f500e5ad  oci   running  1     512 MiB  worker-0
+$ vx point list
+ID                        NAME                     MACHINE                   KIND  READY
+pnt_74e13462f85a045faaf8  paylane-before-e472ef43  mch_5f71dd2efa6af5db7f16  oci   yes
+pnt_8da42734efe1888726e9  paylane-before-f500e5ad  mch_3542f8a6ce332932b6f8  oci   yes
+pnt_7efd724f3e45c72ae1bd  paylane-before-0b939509  mch_a3522ae5083a31cac27a  oci   no
+$ vx disk list
+ID                        NAME                           SIZE    STATE   IMAGE
+dsk_f709e6fcd63d0dbb9a32                                 10 GiB  frozen  192.168.77.10:5000/paylane:v1
+dsk_14ee1fc67e4da7a28fd0                                 64 MiB  frozen
+dsk_25064cfedbc690a42924                                 10 GiB  frozen  192.168.77.10:5000/paylane:v2.2
+dsk_4c4b1416c4d9619f98f3                                 64 MiB  frozen
+dsk_3bbef1eb38cac24d11f0  paylane-restore-f500e5ad-boot  10 GiB  ready   192.168.77.10:5000/paylane:v2.2
+dsk_4d92df628b26b3cb5e5c  paylane-restore-f500e5ad-data  64 MiB  ready
+dsk_5c9138a09d476b86d4e3                                 10 GiB  frozen  192.168.77.10:5000/paylane:v2.2
+dsk_e23f0b6bed2071cd9fe4                                 64 MiB  frozen
+--- 2027-01-01 10:14:08.230 UTC
+$ vx machine list
+ID                        NAME                      KIND  PHASE    CPUS  MEMORY   WORKER
+mch_a3522ae5083a31cac27a  paylane-restore-f500e5ad  oci   running  1     512 MiB  worker-0
+$ vx point list
+ID                        NAME                     MACHINE                   KIND  READY
+pnt_74e13462f85a045faaf8  paylane-before-e472ef43  mch_5f71dd2efa6af5db7f16  oci   yes
+pnt_8da42734efe1888726e9  paylane-before-f500e5ad  mch_3542f8a6ce332932b6f8  oci   yes
+pnt_7efd724f3e45c72ae1bd  paylane-before-0b939509  mch_a3522ae5083a31cac27a  oci   yes
+--- 2027-01-01 10:14:11.863 UTC
+$ vx machine list
+ID                        NAME                      KIND  PHASE              CPUS  MEMORY   WORKER
+mch_a3522ae5083a31cac27a  paylane-restore-f500e5ad  oci   running            1     512 MiB  worker-0
+mch_9776f516040fe0b6d40a  paylane-0b939509          oci   stopped → running  1     512 MiB  worker-1
+$ vx disk list
+ID                        NAME                           SIZE    STATE   IMAGE
+dsk_f709e6fcd63d0dbb9a32                                 10 GiB  frozen  192.168.77.10:5000/paylane:v1
+dsk_14ee1fc67e4da7a28fd0                                 64 MiB  frozen
+dsk_25064cfedbc690a42924                                 10 GiB  frozen  192.168.77.10:5000/paylane:v2.2
+dsk_4c4b1416c4d9619f98f3                                 64 MiB  frozen
+dsk_3bbef1eb38cac24d11f0  paylane-restore-f500e5ad-boot  10 GiB  ready   192.168.77.10:5000/paylane:v2.2
+dsk_4d92df628b26b3cb5e5c  paylane-restore-f500e5ad-data  64 MiB  ready
+dsk_5c9138a09d476b86d4e3                                 10 GiB  frozen  192.168.77.10:5000/paylane:v2.2
+dsk_e23f0b6bed2071cd9fe4                                 64 MiB  frozen
+dsk_ae277cb3edca1c657fdb  paylane-0b939509-boot          10 GiB  ready   192.168.77.10:5000/paylane:v1
+dsk_836fd4d6d6eb0ad31eca  paylane-0b939509-data          64 MiB  ready
+--- 2027-01-01 10:14:12.392 UTC
+$ vx machine list
+ID                        NAME                      KIND  PHASE    CPUS  MEMORY   WORKER
+mch_a3522ae5083a31cac27a  paylane-restore-f500e5ad  oci   running  1     512 MiB  worker-0
+mch_9776f516040fe0b6d40a  paylane-0b939509          oci   running  1     512 MiB  worker-1
+--- 2027-01-01 10:14:12.918 UTC
+$ vx machine list
+ID                        NAME                      KIND  PHASE              CPUS  MEMORY   WORKER
+mch_a3522ae5083a31cac27a  paylane-restore-f500e5ad  oci   running → stopped  1     512 MiB  worker-0
+mch_9776f516040fe0b6d40a  paylane-0b939509          oci   running            1     512 MiB  worker-1
+$ vx port list
+ID                        NAME          ADDRESS                  TO                                  FROM
+prt_253250ca5a476fcd1191  paylane-main  192.168.77.12:30980/tcp  mch_9776f516040fe0b6d40a:eth0:8080  everyone
+--- 2027-01-01 10:14:13.438 UTC
+$ vx machine list
+ID                        NAME              KIND  PHASE    CPUS  MEMORY   WORKER
+mch_9776f516040fe0b6d40a  paylane-0b939509  oci   running  1     512 MiB  worker-1
+$ vx point list
+ID                        NAME                     MACHINE                   KIND  READY
+pnt_74e13462f85a045faaf8  paylane-before-e472ef43  mch_5f71dd2efa6af5db7f16  oci   yes
+pnt_7efd724f3e45c72ae1bd  paylane-before-0b939509  mch_a3522ae5083a31cac27a  oci   yes
+$ vx disk list
+ID                        NAME                   SIZE    STATE   IMAGE
+dsk_f709e6fcd63d0dbb9a32                         10 GiB  frozen  192.168.77.10:5000/paylane:v1
+dsk_14ee1fc67e4da7a28fd0                         64 MiB  frozen
+dsk_5c9138a09d476b86d4e3                         10 GiB  frozen  192.168.77.10:5000/paylane:v2.2
+dsk_e23f0b6bed2071cd9fe4                         64 MiB  frozen
+dsk_ae277cb3edca1c657fdb  paylane-0b939509-boot  10 GiB  ready   192.168.77.10:5000/paylane:v1
+dsk_836fd4d6d6eb0ad31eca  paylane-0b939509-data  64 MiB  ready
+=== 2027-01-01 10:14:37 UTC  P5b: still only worker-1 included, VIRTAX_RESTORE of v2.2, whose newest point was captured on worker-0
+--- 2027-01-01 10:15:07.916 UTC
+$ vx machine list
+ID                        NAME              KIND  PHASE    CPUS  MEMORY   WORKER
+mch_9776f516040fe0b6d40a  paylane-0b939509  oci   running  1     512 MiB  worker-1
+$ vx point list
+ID                        NAME                     MACHINE                   KIND  READY
+pnt_74e13462f85a045faaf8  paylane-before-e472ef43  mch_5f71dd2efa6af5db7f16  oci   yes
+pnt_7efd724f3e45c72ae1bd  paylane-before-0b939509  mch_a3522ae5083a31cac27a  oci   yes
+pnt_68c6dffa62e8998daff9  paylane-before-aedc516b  mch_9776f516040fe0b6d40a  oci   yes
+$ vx disk list
+ID                        NAME                   SIZE    STATE   IMAGE
+dsk_f709e6fcd63d0dbb9a32                         10 GiB  frozen  192.168.77.10:5000/paylane:v1
+dsk_14ee1fc67e4da7a28fd0                         64 MiB  frozen
+dsk_5c9138a09d476b86d4e3                         10 GiB  frozen  192.168.77.10:5000/paylane:v2.2
+dsk_e23f0b6bed2071cd9fe4                         64 MiB  frozen
+dsk_ae277cb3edca1c657fdb  paylane-0b939509-boot  10 GiB  ready   192.168.77.10:5000/paylane:v1
+dsk_836fd4d6d6eb0ad31eca  paylane-0b939509-data  64 MiB  ready
+dsk_b027f84767232c11504b                         10 GiB  frozen  192.168.77.10:5000/paylane:v1
+dsk_406741cd408711412956                         64 MiB  frozen
+--- 2027-01-01 10:15:11.536 UTC
+$ vx machine list
+ID                        NAME              KIND  PHASE              CPUS  MEMORY   WORKER
+mch_9776f516040fe0b6d40a  paylane-0b939509  oci   running            1     512 MiB  worker-1
+mch_476e5731029ad4fe4533  paylane-aedc516b  oci   stopped → running  1     512 MiB  worker-1
+$ vx disk list
+ID                        NAME                   SIZE    STATE   IMAGE
+dsk_f709e6fcd63d0dbb9a32                         10 GiB  frozen  192.168.77.10:5000/paylane:v1
+dsk_14ee1fc67e4da7a28fd0                         64 MiB  frozen
+dsk_5c9138a09d476b86d4e3                         10 GiB  frozen  192.168.77.10:5000/paylane:v2.2
+dsk_e23f0b6bed2071cd9fe4                         64 MiB  frozen
+dsk_ae277cb3edca1c657fdb  paylane-0b939509-boot  10 GiB  ready   192.168.77.10:5000/paylane:v1
+dsk_836fd4d6d6eb0ad31eca  paylane-0b939509-data  64 MiB  ready
+dsk_b027f84767232c11504b                         10 GiB  frozen  192.168.77.10:5000/paylane:v1
+dsk_406741cd408711412956                         64 MiB  frozen
+dsk_775102bbaf1977aaf9b4  paylane-aedc516b-boot  10 GiB  ready   192.168.77.10:5000/paylane:v2.2
+dsk_ead905e069daa15db8ac  paylane-aedc516b-data  64 MiB  ready
+--- 2027-01-01 10:15:12.581 UTC
+$ vx machine list
+ID                        NAME              KIND  PHASE              CPUS  MEMORY   WORKER
+mch_9776f516040fe0b6d40a  paylane-0b939509  oci   running → stopped  1     512 MiB  worker-1
+mch_476e5731029ad4fe4533  paylane-aedc516b  oci   running            1     512 MiB  worker-1
+$ vx port list
+ID                        NAME          ADDRESS                  TO                                  FROM
+prt_253250ca5a476fcd1191  paylane-main  192.168.77.12:30980/tcp  mch_476e5731029ad4fe4533:eth0:8080  everyone
+--- 2027-01-01 10:15:13.108 UTC
+$ vx machine list
+ID                        NAME              KIND  PHASE    CPUS  MEMORY   WORKER
+mch_476e5731029ad4fe4533  paylane-aedc516b  oci   running  1     512 MiB  worker-1
+$ vx point list
+ID                        NAME                     MACHINE                   KIND  READY
+pnt_7efd724f3e45c72ae1bd  paylane-before-0b939509  mch_a3522ae5083a31cac27a  oci   yes
+pnt_68c6dffa62e8998daff9  paylane-before-aedc516b  mch_9776f516040fe0b6d40a  oci   yes
+$ vx disk list
+ID                        NAME                   SIZE    STATE   IMAGE
+dsk_5c9138a09d476b86d4e3                         10 GiB  frozen  192.168.77.10:5000/paylane:v2.2
+dsk_e23f0b6bed2071cd9fe4                         64 MiB  frozen
+dsk_b027f84767232c11504b                         10 GiB  frozen  192.168.77.10:5000/paylane:v1
+dsk_406741cd408711412956                         64 MiB  frozen
+dsk_775102bbaf1977aaf9b4  paylane-aedc516b-boot  10 GiB  ready   192.168.77.10:5000/paylane:v2.2
+dsk_ead905e069daa15db8ac  paylane-aedc516b-data  64 MiB  ready
+=== 2027-01-01 10:15:17 UTC  P5 end; worker-0 included again
+--- 2027-01-01 10:15:17.753 UTC
+$ vx machine list
+ID                        NAME              KIND  PHASE    CPUS  MEMORY   WORKER
+mch_476e5731029ad4fe4533  paylane-aedc516b  oci   running  1     512 MiB  worker-1
+$ vx node list
+NAME       KIND     ARCHITECTURE  ADDRESS        MEMBERSHIP  PLACEMENT  HEALTH  BUILD             RULES
+ctl-0      control  x86-64        192.168.77.10                                 dba406df9d07b3d9  5-16
+ingress-0  ingress  x86-64        192.168.77.11  serving                alive   dba406df9d07b3d9  5-16
+worker-0   worker   x86-64        192.168.77.20  serving     included   alive   dba406df9d07b3d9  5-16
+worker-1   worker   x86-64        192.168.77.21  serving     included   alive   dba406df9d07b3d9  5-16
+=== 2027-01-01 10:16:38 UTC  integration tests from here to the next mark: their entries are left out
+--- 2027-01-01 10:29:08.430 UTC  recording started: a poll every 0.5 s, an entry on every change. vx 0.1.30, built from ffa62d95155b3dc170f036f0379750c07e4de904.
+--- 2027-01-01 10:29:08.437 UTC
+$ vx machine list
+ID                        NAME              KIND  PHASE    CPUS  MEMORY   WORKER
+mch_476e5731029ad4fe4533  paylane-aedc516b  oci   running  1     512 MiB  worker-1
+$ vx point list
+ID                        NAME                     MACHINE                   KIND  READY
+pnt_7efd724f3e45c72ae1bd  paylane-before-0b939509  mch_a3522ae5083a31cac27a  oci   yes
+pnt_68c6dffa62e8998daff9  paylane-before-aedc516b  mch_9776f516040fe0b6d40a  oci   yes
+$ vx disk list
+ID                        NAME                   SIZE    STATE   IMAGE
+dsk_5c9138a09d476b86d4e3                         10 GiB  frozen  192.168.77.10:5000/paylane:v2.2
+dsk_e23f0b6bed2071cd9fe4                         64 MiB  frozen
+dsk_b027f84767232c11504b                         10 GiB  frozen  192.168.77.10:5000/paylane:v1
+dsk_406741cd408711412956                         64 MiB  frozen
+dsk_775102bbaf1977aaf9b4  paylane-aedc516b-boot  10 GiB  ready   192.168.77.10:5000/paylane:v2.2
+dsk_ead905e069daa15db8ac  paylane-aedc516b-data  64 MiB  ready
+$ vx port list
+ID                        NAME          ADDRESS                  TO                                  FROM
+prt_253250ca5a476fcd1191  paylane-main  192.168.77.12:30980/tcp  mch_476e5731029ad4fe4533:eth0:8080  everyone
+$ vx node list
+NAME       KIND     ARCHITECTURE  ADDRESS        MEMBERSHIP  PLACEMENT  HEALTH  BUILD             RULES
+ctl-0      control  x86-64        192.168.77.10                                 dba406df9d07b3d9  5-16
+ingress-0  ingress  x86-64        192.168.77.11  serving                alive   dba406df9d07b3d9  5-16
+worker-0   worker   x86-64        192.168.77.20  serving     included   alive   dba406df9d07b3d9  5-16
+worker-1   worker   x86-64        192.168.77.21  serving     included   alive   dba406df9d07b3d9  5-16
+=== 2027-01-01 10:29:10 UTC  P6 start, plugin at 2c52726: only worker-0 included (v2.2 is live on worker-1), release v2.4
+--- 2027-01-01 10:29:10.514 UTC
+$ vx machine list
+ID                        NAME              KIND  PHASE    CPUS  MEMORY   WORKER
+mch_476e5731029ad4fe4533  paylane-aedc516b  oci   running  1     512 MiB  worker-1
+$ vx node list
+NAME       KIND     ARCHITECTURE  ADDRESS        MEMBERSHIP  PLACEMENT  HEALTH  BUILD             RULES
+ctl-0      control  x86-64        192.168.77.10                                 dba406df9d07b3d9  5-16
+ingress-0  ingress  x86-64        192.168.77.11  serving                alive   dba406df9d07b3d9  5-16
+worker-0   worker   x86-64        192.168.77.20  serving     included   alive   dba406df9d07b3d9  5-16
+worker-1   worker   x86-64        192.168.77.21  serving     excluded   alive   dba406df9d07b3d9  5-16
+--- 2027-01-01 10:30:01.907 UTC
+$ vx machine list
+ID                        NAME              KIND  PHASE    CPUS  MEMORY   WORKER
+mch_476e5731029ad4fe4533  paylane-aedc516b  oci   running  1     512 MiB  worker-1
+$ vx point list
+ID                        NAME                       MACHINE                   KIND  READY
+pnt_7efd724f3e45c72ae1bd  paylane-before-0b939509    mch_a3522ae5083a31cac27a  oci   yes
+pnt_68c6dffa62e8998daff9  paylane-before-aedc516b    mch_9776f516040fe0b6d40a  oci   yes
+pnt_ec59ae7f8406d87ac02f  paylane-rehearse-4a89f695  mch_476e5731029ad4fe4533  oci   no
+$ vx disk list
+ID                        NAME                   SIZE    STATE   IMAGE
+dsk_5c9138a09d476b86d4e3                         10 GiB  frozen  192.168.77.10:5000/paylane:v2.2
+dsk_e23f0b6bed2071cd9fe4                         64 MiB  frozen
+dsk_b027f84767232c11504b                         10 GiB  frozen  192.168.77.10:5000/paylane:v1
+dsk_406741cd408711412956                         64 MiB  frozen
+dsk_775102bbaf1977aaf9b4  paylane-aedc516b-boot  10 GiB  ready   192.168.77.10:5000/paylane:v2.2
+dsk_ead905e069daa15db8ac  paylane-aedc516b-data  64 MiB  ready
+dsk_908bb8c1e225543c3f66                         10 GiB  making  192.168.77.10:5000/paylane:v2.2
+dsk_115e4d62db2e949f056b                         64 MiB  frozen
+--- 2027-01-01 10:30:02.432 UTC
+$ vx machine list
+ID                        NAME              KIND  PHASE    CPUS  MEMORY   WORKER
+mch_476e5731029ad4fe4533  paylane-aedc516b  oci   running  1     512 MiB  worker-1
+$ vx point list
+ID                        NAME                       MACHINE                   KIND  READY
+pnt_7efd724f3e45c72ae1bd  paylane-before-0b939509    mch_a3522ae5083a31cac27a  oci   yes
+pnt_68c6dffa62e8998daff9  paylane-before-aedc516b    mch_9776f516040fe0b6d40a  oci   yes
+pnt_ec59ae7f8406d87ac02f  paylane-rehearse-4a89f695  mch_476e5731029ad4fe4533  oci   yes
+$ vx disk list
+ID                        NAME                            SIZE    STATE   IMAGE
+dsk_5c9138a09d476b86d4e3                                  10 GiB  frozen  192.168.77.10:5000/paylane:v2.2
+dsk_e23f0b6bed2071cd9fe4                                  64 MiB  frozen
+dsk_b027f84767232c11504b                                  10 GiB  frozen  192.168.77.10:5000/paylane:v1
+dsk_406741cd408711412956                                  64 MiB  frozen
+dsk_775102bbaf1977aaf9b4  paylane-aedc516b-boot           10 GiB  ready   192.168.77.10:5000/paylane:v2.2
+dsk_ead905e069daa15db8ac  paylane-aedc516b-data           64 MiB  ready
+dsk_908bb8c1e225543c3f66                                  10 GiB  frozen  192.168.77.10:5000/paylane:v2.2
+dsk_115e4d62db2e949f056b                                  64 MiB  frozen
+dsk_59aa82801222f259e9f7  paylane-rehearse-4a89f695-data  64 MiB  ready
+dsk_ec37e212b23918b87134  paylane-rehearse-4a89f695-boot  0 B     making
+--- 2027-01-01 10:30:03.981 UTC
+$ vx machine list
+ID                        NAME                       KIND  PHASE              CPUS  MEMORY   WORKER
+mch_476e5731029ad4fe4533  paylane-aedc516b           oci   running            1     512 MiB  worker-1
+mch_d8e1899262ac8bbc5ea2  paylane-rehearse-4a89f695  oci   stopped → running  1     512 MiB  worker-0
+$ vx disk list
+ID                        NAME                            SIZE    STATE   IMAGE
+dsk_5c9138a09d476b86d4e3                                  10 GiB  frozen  192.168.77.10:5000/paylane:v2.2
+dsk_e23f0b6bed2071cd9fe4                                  64 MiB  frozen
+dsk_b027f84767232c11504b                                  10 GiB  frozen  192.168.77.10:5000/paylane:v1
+dsk_406741cd408711412956                                  64 MiB  frozen
+dsk_775102bbaf1977aaf9b4  paylane-aedc516b-boot           10 GiB  ready   192.168.77.10:5000/paylane:v2.2
+dsk_ead905e069daa15db8ac  paylane-aedc516b-data           64 MiB  ready
+dsk_908bb8c1e225543c3f66                                  10 GiB  frozen  192.168.77.10:5000/paylane:v2.2
+dsk_115e4d62db2e949f056b                                  64 MiB  frozen
+dsk_59aa82801222f259e9f7  paylane-rehearse-4a89f695-data  64 MiB  ready
+dsk_ec37e212b23918b87134  paylane-rehearse-4a89f695-boot  10 GiB  ready   192.168.77.10:5000/paylane:v2.4
+--- 2027-01-01 10:30:09.140 UTC
+$ vx machine list
+ID                        NAME                       KIND  PHASE    CPUS  MEMORY   WORKER
+mch_476e5731029ad4fe4533  paylane-aedc516b           oci   running  1     512 MiB  worker-1
+mch_d8e1899262ac8bbc5ea2  paylane-rehearse-4a89f695  oci   stopped  1     512 MiB
+--- 2027-01-01 10:30:09.655 UTC
+$ vx machine list
+ID                        NAME                             KIND  PHASE              CPUS  MEMORY   WORKER
+mch_476e5731029ad4fe4533  paylane-aedc516b                 oci   running            1     512 MiB  worker-1
+mch_c0cd78de098d6a23d7d7  paylane-rehearse-4a89f695-serve  oci   stopped → running  1     512 MiB  worker-0
+$ vx disk list
+ID                        NAME                                  SIZE    STATE   IMAGE
+dsk_5c9138a09d476b86d4e3                                        10 GiB  frozen  192.168.77.10:5000/paylane:v2.2
+dsk_e23f0b6bed2071cd9fe4                                        64 MiB  frozen
+dsk_b027f84767232c11504b                                        10 GiB  frozen  192.168.77.10:5000/paylane:v1
+dsk_406741cd408711412956                                        64 MiB  frozen
+dsk_775102bbaf1977aaf9b4  paylane-aedc516b-boot                 10 GiB  ready   192.168.77.10:5000/paylane:v2.2
+dsk_ead905e069daa15db8ac  paylane-aedc516b-data                 64 MiB  ready
+dsk_908bb8c1e225543c3f66                                        10 GiB  frozen  192.168.77.10:5000/paylane:v2.2
+dsk_115e4d62db2e949f056b                                        64 MiB  frozen
+dsk_59aa82801222f259e9f7  paylane-rehearse-4a89f695-data        64 MiB  ready
+dsk_ec37e212b23918b87134  paylane-rehearse-4a89f695-boot        10 GiB  ready   192.168.77.10:5000/paylane:v2.4
+dsk_4091bdfa2619ca09db39  paylane-rehearse-4a89f695-serve-boot  10 GiB  ready   192.168.77.10:5000/paylane:v2.4
+--- 2027-01-01 10:30:15.318 UTC
+$ vx machine list
+ID                        NAME                             KIND  PHASE    CPUS  MEMORY   WORKER
+mch_476e5731029ad4fe4533  paylane-aedc516b                 oci   running  1     512 MiB  worker-1
+mch_c0cd78de098d6a23d7d7  paylane-rehearse-4a89f695-serve  oci   running  1     512 MiB  worker-0
+--- 2027-01-01 10:30:15.834 UTC
+$ vx machine list
+ID                        NAME                             KIND  PHASE    CPUS  MEMORY   WORKER
+mch_476e5731029ad4fe4533  paylane-aedc516b                 oci   running  1     512 MiB  worker-1
+mch_c0cd78de098d6a23d7d7  paylane-rehearse-4a89f695-serve  oci   stopped  1     512 MiB
+--- 2027-01-01 10:30:16.349 UTC
+$ vx machine list
+ID                        NAME              KIND  PHASE    CPUS  MEMORY   WORKER
+mch_476e5731029ad4fe4533  paylane-aedc516b  oci   running  1     512 MiB  worker-1
+$ vx point list
+ID                        NAME                     MACHINE                   KIND  READY
+pnt_7efd724f3e45c72ae1bd  paylane-before-0b939509  mch_a3522ae5083a31cac27a  oci   yes
+pnt_68c6dffa62e8998daff9  paylane-before-aedc516b  mch_9776f516040fe0b6d40a  oci   yes
+$ vx disk list
+ID                        NAME                   SIZE    STATE   IMAGE
+dsk_5c9138a09d476b86d4e3                         10 GiB  frozen  192.168.77.10:5000/paylane:v2.2
+dsk_e23f0b6bed2071cd9fe4                         64 MiB  frozen
+dsk_b027f84767232c11504b                         10 GiB  frozen  192.168.77.10:5000/paylane:v1
+dsk_406741cd408711412956                         64 MiB  frozen
+dsk_775102bbaf1977aaf9b4  paylane-aedc516b-boot  10 GiB  ready   192.168.77.10:5000/paylane:v2.2
+dsk_ead905e069daa15db8ac  paylane-aedc516b-data  64 MiB  ready
+=== 2027-01-01 10:30:28 UTC  P6 end
+=== 2027-01-01 10:30:34 UTC  P7 start, plugin at 2c52726: still only worker-0 included, release v2.2
+--- 2027-01-01 10:31:02.075 UTC
+$ vx machine list
+ID                        NAME                       KIND  PHASE              CPUS  MEMORY   WORKER
+mch_476e5731029ad4fe4533  paylane-aedc516b           oci   running            1     512 MiB  worker-1
+mch_274f5ff10307e5fb7642  paylane-rehearse-311a98cf  oci   stopped → running  1     512 MiB  worker-0
+$ vx point list
+ID                        NAME                       MACHINE                   KIND  READY
+pnt_7efd724f3e45c72ae1bd  paylane-before-0b939509    mch_a3522ae5083a31cac27a  oci   yes
+pnt_68c6dffa62e8998daff9  paylane-before-aedc516b    mch_9776f516040fe0b6d40a  oci   yes
+pnt_7c136c3f1f88e3a37487  paylane-rehearse-311a98cf  mch_476e5731029ad4fe4533  oci   yes
+$ vx disk list
+ID                        NAME                            SIZE    STATE   IMAGE
+dsk_5c9138a09d476b86d4e3                                  10 GiB  frozen  192.168.77.10:5000/paylane:v2.2
+dsk_e23f0b6bed2071cd9fe4                                  64 MiB  frozen
+dsk_b027f84767232c11504b                                  10 GiB  frozen  192.168.77.10:5000/paylane:v1
+dsk_406741cd408711412956                                  64 MiB  frozen
+dsk_775102bbaf1977aaf9b4  paylane-aedc516b-boot           10 GiB  ready   192.168.77.10:5000/paylane:v2.2
+dsk_ead905e069daa15db8ac  paylane-aedc516b-data           64 MiB  ready
+dsk_c0029aacb0cddc106e5f                                  10 GiB  frozen  192.168.77.10:5000/paylane:v2.2
+dsk_03668d2aa9e8b9262284                                  64 MiB  frozen
+dsk_80cc3e416e8a03ca811d  paylane-rehearse-311a98cf-data  64 MiB  ready
+dsk_97214e194b8b21bdb952  paylane-rehearse-311a98cf-boot  10 GiB  ready   192.168.77.10:5000/paylane:v2.2
+--- 2027-01-01 10:31:07.244 UTC
+$ vx machine list
+ID                        NAME                       KIND  PHASE    CPUS  MEMORY   WORKER
+mch_476e5731029ad4fe4533  paylane-aedc516b           oci   running  1     512 MiB  worker-1
+mch_274f5ff10307e5fb7642  paylane-rehearse-311a98cf  oci   running  1     512 MiB  worker-0
+--- 2027-01-01 10:31:07.764 UTC
+$ vx machine list
+ID                        NAME                       KIND  PHASE    CPUS  MEMORY   WORKER
+mch_476e5731029ad4fe4533  paylane-aedc516b           oci   running  1     512 MiB  worker-1
+mch_274f5ff10307e5fb7642  paylane-rehearse-311a98cf  oci   stopped  1     512 MiB
+--- 2027-01-01 10:31:08.284 UTC
+$ vx machine list
+ID                        NAME                             KIND  PHASE              CPUS  MEMORY   WORKER
+mch_476e5731029ad4fe4533  paylane-aedc516b                 oci   running            1     512 MiB  worker-1
+mch_2f245d1f7e2696e211c0  paylane-rehearse-311a98cf-serve  oci   stopped → running  1     512 MiB  worker-0
+$ vx disk list
+ID                        NAME                                  SIZE    STATE   IMAGE
+dsk_5c9138a09d476b86d4e3                                        10 GiB  frozen  192.168.77.10:5000/paylane:v2.2
+dsk_e23f0b6bed2071cd9fe4                                        64 MiB  frozen
+dsk_b027f84767232c11504b                                        10 GiB  frozen  192.168.77.10:5000/paylane:v1
+dsk_406741cd408711412956                                        64 MiB  frozen
+dsk_775102bbaf1977aaf9b4  paylane-aedc516b-boot                 10 GiB  ready   192.168.77.10:5000/paylane:v2.2
+dsk_ead905e069daa15db8ac  paylane-aedc516b-data                 64 MiB  ready
+dsk_c0029aacb0cddc106e5f                                        10 GiB  frozen  192.168.77.10:5000/paylane:v2.2
+dsk_03668d2aa9e8b9262284                                        64 MiB  frozen
+dsk_80cc3e416e8a03ca811d  paylane-rehearse-311a98cf-data        64 MiB  ready
+dsk_97214e194b8b21bdb952  paylane-rehearse-311a98cf-boot        10 GiB  ready   192.168.77.10:5000/paylane:v2.2
+dsk_2436e339ac260b888367  paylane-rehearse-311a98cf-serve-boot  10 GiB  ready   192.168.77.10:5000/paylane:v2.2
+--- 2027-01-01 10:31:13.437 UTC
+$ vx machine list
+ID                        NAME                             KIND  PHASE              CPUS  MEMORY   WORKER
+mch_476e5731029ad4fe4533  paylane-aedc516b                 oci   running            1     512 MiB  worker-1
+mch_2f245d1f7e2696e211c0  paylane-rehearse-311a98cf-serve  oci   running → stopped  1     512 MiB  worker-0
+--- 2027-01-01 10:31:13.953 UTC
+$ vx machine list
+ID                        NAME              KIND  PHASE    CPUS  MEMORY   WORKER
+mch_476e5731029ad4fe4533  paylane-aedc516b  oci   running  1     512 MiB  worker-1
+$ vx point list
+ID                        NAME                     MACHINE                   KIND  READY
+pnt_7efd724f3e45c72ae1bd  paylane-before-0b939509  mch_a3522ae5083a31cac27a  oci   yes
+pnt_68c6dffa62e8998daff9  paylane-before-aedc516b  mch_9776f516040fe0b6d40a  oci   yes
+$ vx disk list
+ID                        NAME                   SIZE    STATE   IMAGE
+dsk_5c9138a09d476b86d4e3                         10 GiB  frozen  192.168.77.10:5000/paylane:v2.2
+dsk_e23f0b6bed2071cd9fe4                         64 MiB  frozen
+dsk_b027f84767232c11504b                         10 GiB  frozen  192.168.77.10:5000/paylane:v1
+dsk_406741cd408711412956                         64 MiB  frozen
+dsk_775102bbaf1977aaf9b4  paylane-aedc516b-boot  10 GiB  ready   192.168.77.10:5000/paylane:v2.2
+dsk_ead905e069daa15db8ac  paylane-aedc516b-data  64 MiB  ready
+--- 2027-01-01 10:31:16.028 UTC
+$ vx machine list
+ID                        NAME              KIND  PHASE    CPUS  MEMORY   WORKER
+mch_476e5731029ad4fe4533  paylane-aedc516b  oci   running  1     512 MiB  worker-1
+$ vx point list
+ID                        NAME                     MACHINE                   KIND  READY
+pnt_7efd724f3e45c72ae1bd  paylane-before-0b939509  mch_a3522ae5083a31cac27a  oci   yes
+pnt_68c6dffa62e8998daff9  paylane-before-aedc516b  mch_9776f516040fe0b6d40a  oci   yes
+pnt_0f364f2606f454a30408  paylane-before-311a98cf  mch_476e5731029ad4fe4533  oci   yes
+$ vx disk list
+ID                        NAME                   SIZE    STATE   IMAGE
+dsk_5c9138a09d476b86d4e3                         10 GiB  frozen  192.168.77.10:5000/paylane:v2.2
+dsk_e23f0b6bed2071cd9fe4                         64 MiB  frozen
+dsk_b027f84767232c11504b                         10 GiB  frozen  192.168.77.10:5000/paylane:v1
+dsk_406741cd408711412956                         64 MiB  frozen
+dsk_775102bbaf1977aaf9b4  paylane-aedc516b-boot  10 GiB  ready   192.168.77.10:5000/paylane:v2.2
+dsk_ead905e069daa15db8ac  paylane-aedc516b-data  64 MiB  ready
+dsk_0b1fd1de752085b9cb59                         10 GiB  frozen  192.168.77.10:5000/paylane:v2.2
+dsk_dd91577cfd85449b7dd3                         64 MiB  frozen
+--- 2027-01-01 10:31:21.163 UTC
+$ vx machine list
+ID                        NAME              KIND  PHASE              CPUS  MEMORY   WORKER
+mch_476e5731029ad4fe4533  paylane-aedc516b  oci   running            1     512 MiB  worker-1
+mch_c4db4c76470d34b99ce5  paylane-311a98cf  oci   stopped → running  1     512 MiB  worker-0
+$ vx disk list
+ID                        NAME                   SIZE    STATE   IMAGE
+dsk_5c9138a09d476b86d4e3                         10 GiB  frozen  192.168.77.10:5000/paylane:v2.2
+dsk_e23f0b6bed2071cd9fe4                         64 MiB  frozen
+dsk_b027f84767232c11504b                         10 GiB  frozen  192.168.77.10:5000/paylane:v1
+dsk_406741cd408711412956                         64 MiB  frozen
+dsk_775102bbaf1977aaf9b4  paylane-aedc516b-boot  10 GiB  ready   192.168.77.10:5000/paylane:v2.2
+dsk_ead905e069daa15db8ac  paylane-aedc516b-data  64 MiB  ready
+dsk_0b1fd1de752085b9cb59                         10 GiB  frozen  192.168.77.10:5000/paylane:v2.2
+dsk_dd91577cfd85449b7dd3                         64 MiB  frozen
+dsk_fbe215e2ab988e3f695b  paylane-311a98cf-data  64 MiB  ready
+dsk_29a5e68d803ed65e7cfd  paylane-311a98cf-boot  10 GiB  ready   192.168.77.10:5000/paylane:v2.2
+--- 2027-01-01 10:31:26.322 UTC
+$ vx machine list
+ID                        NAME              KIND  PHASE    CPUS  MEMORY   WORKER
+mch_476e5731029ad4fe4533  paylane-aedc516b  oci   running  1     512 MiB  worker-1
+mch_c4db4c76470d34b99ce5  paylane-311a98cf  oci   running  1     512 MiB  worker-0
+$ vx port list
+ID                        NAME            ADDRESS                  TO                                  FROM
+prt_253250ca5a476fcd1191  paylane-main    192.168.77.12:30980/tcp  mch_476e5731029ad4fe4533:eth0:8080  everyone
+prt_a0d9c245807ada57149b  paylane-canary  192.168.77.12:30706/tcp  mch_c4db4c76470d34b99ce5:eth0:8080  everyone
+--- 2027-01-01 10:31:51.020 UTC
+$ vx machine list
+ID                        NAME              KIND  PHASE              CPUS  MEMORY   WORKER
+mch_476e5731029ad4fe4533  paylane-aedc516b  oci   running → stopped  1     512 MiB  worker-1
+mch_c4db4c76470d34b99ce5  paylane-311a98cf  oci   running            1     512 MiB  worker-0
+$ vx port list
+ID                        NAME            ADDRESS                  TO                                  FROM
+prt_253250ca5a476fcd1191  paylane-main    192.168.77.12:30980/tcp  mch_c4db4c76470d34b99ce5:eth0:8080  everyone
+prt_a0d9c245807ada57149b  paylane-canary  192.168.77.12:30706/tcp  mch_c4db4c76470d34b99ce5:eth0:8080  everyone
+--- 2027-01-01 10:31:51.541 UTC
+$ vx machine list
+ID                        NAME              KIND  PHASE    CPUS  MEMORY   WORKER
+mch_c4db4c76470d34b99ce5  paylane-311a98cf  oci   running  1     512 MiB  worker-0
+$ vx point list
+ID                        NAME                     MACHINE                   KIND  READY
+pnt_68c6dffa62e8998daff9  paylane-before-aedc516b  mch_9776f516040fe0b6d40a  oci   yes
+pnt_0f364f2606f454a30408  paylane-before-311a98cf  mch_476e5731029ad4fe4533  oci   yes
+$ vx disk list
+ID                        NAME                   SIZE    STATE   IMAGE
+dsk_b027f84767232c11504b                         10 GiB  frozen  192.168.77.10:5000/paylane:v1
+dsk_406741cd408711412956                         64 MiB  frozen
+dsk_0b1fd1de752085b9cb59                         10 GiB  frozen  192.168.77.10:5000/paylane:v2.2
+dsk_dd91577cfd85449b7dd3                         64 MiB  frozen
+dsk_fbe215e2ab988e3f695b  paylane-311a98cf-data  64 MiB  ready
+dsk_29a5e68d803ed65e7cfd  paylane-311a98cf-boot  10 GiB  ready   192.168.77.10:5000/paylane:v2.2
+$ vx port list
+ID                        NAME          ADDRESS                  TO                                  FROM
+prt_253250ca5a476fcd1191  paylane-main  192.168.77.12:30980/tcp  mch_c4db4c76470d34b99ce5:eth0:8080  everyone
+=== 2027-01-01 10:32:17 UTC  P7 end; both workers included
+--- 2027-01-01 10:32:17.272 UTC
+$ vx machine list
+ID                        NAME              KIND  PHASE    CPUS  MEMORY   WORKER
+mch_c4db4c76470d34b99ce5  paylane-311a98cf  oci   running  1     512 MiB  worker-0
+$ vx node list
+NAME       KIND     ARCHITECTURE  ADDRESS        MEMBERSHIP  PLACEMENT  HEALTH  BUILD             RULES
+ctl-0      control  x86-64        192.168.77.10                                 dba406df9d07b3d9  5-16
+ingress-0  ingress  x86-64        192.168.77.11  serving                alive   dba406df9d07b3d9  5-16
+worker-0   worker   x86-64        192.168.77.20  serving     included   alive   dba406df9d07b3d9  5-16
+worker-1   worker   x86-64        192.168.77.21  serving     included   alive   dba406df9d07b3d9  5-16
+--- 2027-01-01 10:32:49.095 UTC  recording stopped after 428 polls
