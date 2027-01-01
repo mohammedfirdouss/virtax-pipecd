@@ -1,6 +1,7 @@
 #!/bin/sh
-# Prepares a single-node virtax cluster for the demo. Run on the cluster's
-# host, from a checkout of this repo, with vx on PATH and Docker installed.
+# Prepares a virtax cluster for the demo. Run on the cluster's host (its control
+# host, if it has several), from a checkout of this repo, with vx and jq on PATH
+# and Docker installed.
 #
 #   ADDR=10.33.143.191 scripts/cluster-setup.sh
 #
@@ -8,9 +9,14 @@
 # sign-in in virtax, and pushes the PayLane releases to it. virtax fetches
 # images from a private address only with saved credentials. It prints the
 # credential id for the piped config's `registryCredential`.
+#
+# VIRTAX_STATE: directory holding the cluster's `api-key` file, if it is not
+# ~/virtax-cluster/.virtax-state. Not read when VIRTAX_API_KEY is set.
 set -eu
 ADDR=${ADDR:?set ADDR to the host address virtax listens on}
-export VIRTAX_API=$ADDR VIRTAX_API_KEY=${VIRTAX_API_KEY:-$(cat ~/virtax-cluster/.virtax-state/api-key)}
+VIRTAX_STATE=${VIRTAX_STATE:-$HOME/virtax-cluster/.virtax-state}
+VIRTAX_API_KEY=${VIRTAX_API_KEY:-$(cat "$VIRTAX_STATE/api-key")}
+export VIRTAX_API="$ADDR" VIRTAX_API_KEY
 cd "$(dirname "$0")/.."
 
 # Docker's FORWARD policy drops the machines' traffic. These rules are lost on
