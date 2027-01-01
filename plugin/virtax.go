@@ -277,7 +277,7 @@ func (r *run) createFromImage(ctx context.Context, name string, labels map[strin
 	if err != nil {
 		return nil, err
 	}
-	m, err := r.vx.Machine.Create(ctx, &machinepb.CreateRequest{
+	m, err := r.createMachine(ctx, name, &machinepb.CreateRequest{
 		Start: &vxmachinepb.Start{From: &vxmachinepb.Start_Oci{Oci: &vxmachinepb.FromOci{
 			Disk:   d,
 			Size:   &vxmachinepb.Size{Cpus: r.spec.cpus(), Memory: r.spec.memoryBytes()},
@@ -290,6 +290,15 @@ func (r *run) createFromImage(ctx context.Context, name string, labels map[strin
 		return nil, fmt.Errorf("create machine %s: %w", name, err)
 	}
 	return m, nil
+}
+
+// createMachine creates a machine once no worker still holds its disks.
+func (r *run) createMachine(ctx context.Context, name string, req *machinepb.CreateRequest) (m *vxclusterpb.Placed, err error) {
+	err = r.retryHeld(ctx, "create "+name, func() error {
+		m, err = r.vx.Machine.Create(ctx, req)
+		return err
+	})
+	return m, err
 }
 
 // releaseData is the data disk of a new release machine: a copy of the live
@@ -347,7 +356,7 @@ func (r *run) copyData(ctx context.Context, pt *vxmachinepb.Point, name string, 
 		if !ok {
 			return nil, fmt.Errorf("point %s has no disk for device %s", pt.GetId(), b.GetName())
 		}
-		c, err := r.vx.Disk.Copy(ctx, &diskpb.CopyRequest{Disk: src, Described: described(name+"-"+b.GetName(), labels)})
+		c, err := r.copyDisk(ctx, src, described(name+"-"+b.GetName(), labels))
 		if err != nil {
 			return nil, fmt.Errorf("copy disk %s of point %s: %w", b.GetName(), pt.GetId(), err)
 		}
@@ -399,17 +408,23 @@ func noEgress() *vxmachinepb.Egress {
 	return &vxmachinepb.Egress{Egress: &vxmachinepb.Egress_Everything{Everything: false}}
 }
 
-// waitPhase polls Machine/Get until the machine is in phase.
+// waitPhase polls Machine/Get until the machine is in phase. When it gives up,
+// the error says what virtax last said the machine waits for.
 func (r *run) waitPhase(ctx context.Context, id string, phase vxmachinepb.Phase) error {
 	ctx, cancel := context.WithTimeout(ctx, readyTimeout)
 	defer cancel()
+	waiting := ""
 	for {
 		m, err := r.vx.Machine.Get(ctx, &machinepb.GetRequest{Machine: id})
 		if err != nil {
-			return fmt.Errorf("wait for %s: %w", id, err)
+			return fmt.Errorf("wait for %s%s: %w", id, waiting, err)
 		}
 		if m.GetPhase() == phase {
 			return nil
+		}
+		waiting = ""
+		if w := m.GetWaiting(); w != "" {
+			waiting = fmt.Sprintf(" (waiting for: %s)", w)
 		}
 		if off := m.GetCalledOff(); off != nil && m.GetWanted() == phase {
 			return fmt.Errorf("machine %s: called off: %s", id, off.GetWhy())
@@ -419,7 +434,7 @@ func (r *run) waitPhase(ctx context.Context, id string, phase vxmachinepb.Phase)
 		}
 		select {
 		case <-ctx.Done():
-			return fmt.Errorf("machine %s did not reach %s: %w", id, phase, ctx.Err())
+			return fmt.Errorf("machine %s did not reach %s%s: %w", id, phase, waiting, ctx.Err())
 		case <-time.After(pollInterval):
 		}
 	}
@@ -446,14 +461,34 @@ func (r *run) removeMachine(ctx context.Context, id string) error {
 	}
 	var errs []error
 	for _, d := range a.GetLeft() {
-		if _, err := r.vx.Disk.Remove(ctx, &diskpb.RemoveRequest{Disk: d}); err != nil && !notFound(err) {
-			errs = append(errs, fmt.Errorf("remove disk %s: %w", d, err))
-		}
+		errs = append(errs, r.removeDisk(ctx, d))
 	}
 	return errors.Join(errs...)
 }
 
 // --- disks and points ---
+
+// copyDisk copies a disk once no worker still holds it.
+func (r *run) copyDisk(ctx context.Context, disk string, d *vxmachinepb.Described) (c *vxmachinepb.Disk, err error) {
+	err = r.retryHeld(ctx, "copy disk "+disk, func() error {
+		c, err = r.vx.Disk.Copy(ctx, &diskpb.CopyRequest{Disk: disk, Described: d})
+		return err
+	})
+	return c, err
+}
+
+// removeDisk removes a disk once no worker still holds it. A disk that is
+// already gone counts as removed.
+func (r *run) removeDisk(ctx context.Context, disk string) error {
+	err := r.retryHeld(ctx, "remove disk "+disk, func() error {
+		_, err := r.vx.Disk.Remove(ctx, &diskpb.RemoveRequest{Disk: disk})
+		return err
+	})
+	if err != nil && !notFound(err) {
+		return fmt.Errorf("remove disk %s: %w", disk, err)
+	}
+	return nil
+}
 
 func (r *run) waitDisk(ctx context.Context, id string) error {
 	ctx, cancel := context.WithTimeout(ctx, readyTimeout)
@@ -475,7 +510,11 @@ func (r *run) capture(ctx context.Context, machine, name string, labels map[stri
 	if res, err := r.exec(ctx, machine, []string{"sync"}); err != nil || !res.ok() {
 		r.log.Infof("Could not flush %s before capturing it (%v %s); recent writes may be missing from copies of its disks", machine, err, res)
 	}
-	p, err := r.vx.Machine.Capture(ctx, &machinepb.CaptureRequest{Machine: machine, Described: described(name, labels)})
+	var p *vxmachinepb.Point
+	err := r.retryHeld(ctx, "capture "+machine, func() (err error) {
+		p, err = r.vx.Machine.Capture(ctx, &machinepb.CaptureRequest{Machine: machine, Described: described(name, labels)})
+		return err
+	})
 	if err != nil {
 		return nil, fmt.Errorf("capture %s: %w", machine, err)
 	}
@@ -501,7 +540,7 @@ func (r *run) waitPoint(ctx context.Context, id string) (*vxmachinepb.Point, err
 func (r *run) fork(ctx context.Context, pt *vxmachinepb.Point, network string, egress *vxmachinepb.Egress, name string, labels map[string]string) (*vxclusterpb.Placed, error) {
 	copies := map[string]string{}
 	for _, d := range pt.GetDisks() {
-		c, err := r.vx.Disk.Copy(ctx, &diskpb.CopyRequest{Disk: d.GetDisk(), Described: described(name+"-"+d.GetName(), labels)})
+		c, err := r.copyDisk(ctx, d.GetDisk(), described(name+"-"+d.GetName(), labels))
 		if err != nil {
 			return nil, fmt.Errorf("copy disk %s of point %s: %w", d.GetName(), pt.GetId(), err)
 		}
@@ -530,7 +569,7 @@ func (r *run) fork(ctx context.Context, pt *vxmachinepb.Point, network string, e
 			}}})
 		}
 	}
-	m, err := r.vx.Machine.Create(ctx, &machinepb.CreateRequest{
+	m, err := r.createMachine(ctx, name, &machinepb.CreateRequest{
 		Start:     &vxmachinepb.Start{From: &vxmachinepb.Start_Point{Point: &vxmachinepb.FromPoint{Point: pt.GetId(), Disk: boot}}},
 		Described: described(name, labels),
 		Devices:   devices,

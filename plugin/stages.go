@@ -63,7 +63,7 @@ func (r *run) rehearse(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	r.log.Infof("Captured point %s of the live machine %s", pt.GetId(), live)
+	r.log.Infof("Captured point %s of the live machine %s%s", pt.GetId(), live, r.where(ctx, live))
 	data, err := r.copyData(ctx, pt, name, labels)
 	if err != nil {
 		return err
@@ -85,8 +85,8 @@ func (r *run) rehearse(ctx context.Context) error {
 	if err := r.waitPhase(ctx, m.GetId(), vxmachinepb.Phase_PHASE_RUNNING); err != nil {
 		return err
 	}
-	r.log.Infof("Booted %s from the new version %s on the sealed network %s (egress: none), live data at %s",
-		m.GetId(), r.spec.Image, network, r.spec.Data.MountAt)
+	r.log.Infof("Booted %s%s from the new version %s on the sealed network %s (egress: none), live data at %s",
+		m.GetId(), r.where(ctx, m.GetId()), r.spec.Image, network, r.spec.Data.MountAt)
 	if err := r.waitMounted(ctx, m.GetId(), r.spec.Data.MountAt); err != nil {
 		return err
 	}
@@ -142,7 +142,7 @@ func (r *run) dressRehearse(ctx context.Context, idle, name string, labels map[s
 	if err := r.waitPhase(ctx, m.GetId(), vxmachinepb.Phase_PHASE_RUNNING); err != nil {
 		return err
 	}
-	r.log.Infof("Started %s serving the new version on the migrated copy, on the sealed network (egress: none)", m.GetId())
+	r.log.Infof("Started %s%s serving the new version on the migrated copy, on the sealed network (egress: none)", m.GetId(), r.where(ctx, m.GetId()))
 
 	ctx, cancel := context.WithTimeout(ctx, spec.timeout())
 	defer cancel()
@@ -234,9 +234,7 @@ func (r *run) removeLabelled(ctx context.Context, labels map[string]string) erro
 		return fmt.Errorf("list disks: %w", err)
 	}
 	for _, d := range ds.GetDisks() {
-		if _, err := r.vx.Disk.Remove(ctx, &diskpb.RemoveRequest{Disk: d.GetId()}); err != nil && !notFound(err) {
-			errs = append(errs, fmt.Errorf("remove disk %s: %w", d.GetId(), err))
-		}
+		errs = append(errs, r.removeDisk(ctx, d.GetId()))
 	}
 	ps, err := r.vx.Point.List(ctx, &pointpb.ListRequest{Matching: match})
 	if err != nil {
@@ -293,7 +291,7 @@ func (r *run) point(ctx context.Context) error {
 	if err := r.meta.PutDeploymentPluginMetadata(ctx, metaLive, live); err != nil {
 		return fmt.Errorf("record live machine: %w", err)
 	}
-	r.log.Successf("Captured point %s of %s (version %q) for rollback", pt.GetId(), live, labels[labelVersion])
+	r.log.Successf("Captured point %s of %s%s (version %q) for rollback", pt.GetId(), live, r.where(ctx, live), labels[labelVersion])
 	return nil
 }
 
@@ -332,7 +330,7 @@ func (r *run) canary(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	r.log.Infof("Canary port %s:%d routes to %s", p.GetAddress(), p.GetPort(), m.GetId())
+	r.log.Infof("Canary port %s:%d routes to %s%s", p.GetAddress(), p.GetPort(), m.GetId(), r.where(ctx, m.GetId()))
 
 	var rate *errorWindow
 	if c.ErrorRate != nil {
@@ -452,12 +450,13 @@ func (r *run) takeOver(ctx context.Context, machine, old string) error {
 	if err := r.meta.PutDeploymentPluginMetadata(ctx, metaLive, machine); err != nil {
 		return fmt.Errorf("record live machine: %w", err)
 	}
-	r.log.Successf("Main port %s:%d routes to %s", p.GetAddress(), p.GetPort(), machine)
+	r.log.Successf("Main port %s:%d routes to %s%s", p.GetAddress(), p.GetPort(), machine, r.where(ctx, machine))
 	if old != "" && old != machine {
+		on := r.where(ctx, old)
 		if err := r.removeMachine(ctx, old); err != nil {
 			return err
 		}
-		r.log.Infof("Removed the old machine %s", old)
+		r.log.Infof("Removed the old machine %s%s", old, on)
 	}
 	// A run that died after routing and before removing the old machine left
 	// it running; on a rerun it is no longer live, so find it by its labels.
@@ -576,7 +575,7 @@ func (r *run) restore(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	var id string
+	var id, on string
 	if m == nil {
 		pt, err := r.restorePoint(ctx, version)
 		if err != nil {
@@ -595,8 +594,10 @@ func (r *run) restore(ctx context.Context) error {
 		if m, err = r.fork(ctx, pt, network, nil, r.spec.Name+"-"+r.short(), labels); err != nil {
 			return err
 		}
-		r.log.Infof("Started %s from point %s in %s (disk copy, create, until running)",
-			m.GetId(), id, time.Since(forkStart).Round(time.Millisecond))
+		took := time.Since(forkStart)
+		on = r.where(ctx, m.GetId())
+		r.log.Infof("Started %s%s from point %s in %s (disk copy, create, until running)",
+			m.GetId(), on, id, took.Round(time.Millisecond))
 	} else {
 		if id, _, err = r.meta.GetDeploymentPluginMetadata(ctx, metaRestored); err != nil {
 			return fmt.Errorf("read restored point: %w", err)
@@ -604,14 +605,15 @@ func (r *run) restore(ctx context.Context) error {
 		if err := r.waitPhase(ctx, m.GetId(), vxmachinepb.Phase_PHASE_RUNNING); err != nil {
 			return err
 		}
+		on = r.where(ctx, m.GetId())
 	}
 	routeStart := time.Now()
 	if _, err := r.route(ctx, portMain, m.GetId()); err != nil {
 		return err
 	}
 	r.log.Infof("Routed the main port to it in %s", time.Since(routeStart).Round(time.Millisecond))
-	r.log.Successf("Restored point %s (version %s) as %s and routed the main port to it in %s",
-		id, version, m.GetId(), time.Since(start).Round(time.Millisecond))
+	r.log.Successf("Restored point %s (version %s) as %s%s and routed the main port to it in %s",
+		id, version, m.GetId(), on, time.Since(start).Round(time.Millisecond))
 	return r.takeOver(ctx, m.GetId(), old)
 }
 
@@ -685,8 +687,9 @@ func (r *run) rollback(ctx context.Context) error {
 			if restored, err = r.fork(ctx, pt, network, nil, r.spec.Name+"-restore-"+r.short(), labels); err != nil {
 				return err
 			}
-			r.log.Infof("Started %s from point %s in %s (disk copy, create, until running)",
-				restored.GetId(), id, time.Since(forkStart).Round(time.Millisecond))
+			took := time.Since(forkStart)
+			r.log.Infof("Started %s%s from point %s in %s (disk copy, create, until running)",
+				restored.GetId(), r.where(ctx, restored.GetId()), id, took.Round(time.Millisecond))
 		}
 		routeStart := time.Now()
 		if _, err := r.route(ctx, portMain, restored.GetId()); err != nil {
@@ -696,19 +699,21 @@ func (r *run) rollback(ctx context.Context) error {
 		if err := r.meta.PutDeploymentPluginMetadata(ctx, metaLive, restored.GetId()); err != nil {
 			return fmt.Errorf("record live machine: %w", err)
 		}
-		r.log.Successf("Restored point %s as %s and routed the main port to it in %s",
-			id, restored.GetId(), time.Since(start).Round(time.Millisecond))
+		took := time.Since(start)
+		r.log.Successf("Restored point %s as %s%s and routed the main port to it in %s",
+			id, restored.GetId(), r.where(ctx, restored.GetId()), took.Round(time.Millisecond))
 	} else {
-		r.log.Infof("The main port still routes to %q: the new version never served it", live)
+		r.log.Infof("The main port still routes to %q%s: the new version never served it", live, r.where(ctx, live))
 	}
 	if err := r.releasePort(ctx, portCanary); err != nil {
 		return err
 	}
 	if cand != nil {
+		on := r.where(ctx, cand.GetId())
 		if err := r.removeMachine(ctx, cand.GetId()); err != nil {
 			return err
 		}
-		r.log.Infof("Removed the new machine %s", cand.GetId())
+		r.log.Infof("Removed the new machine %s%s", cand.GetId(), on)
 	}
 	return nil
 }
