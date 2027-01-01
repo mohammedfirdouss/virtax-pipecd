@@ -17,6 +17,10 @@ Quick sync runs `VIRTAX_POINT`, `VIRTAX_PROMOTE`, and `VIRTAX_ROLLBACK` when aut
 
 **Dress rehearsal.** With `rehearse.smoke` set, a passing command is followed by the new version serving the data it just migrated. virtax cannot restart a machine with other args, so the stage runs `sync` in the idle machine, stops and removes it (which leaves its disks), and creates a second machine from a fresh boot disk of `image`, with the app's `args`, the migrated data disk and the same sealed network. It then sends each request in `rehearse.smoke`, in order, to the app's `port` over `Inside/Tunnel`. The first request is retried until the app answers at all, since it is still starting. Each answer must have `status` (default 200) and, if set, contain `contains`; the stage fails at the first answer that does not, and logs the request, the status and the start of the body. The requests are bounded by `rehearse.timeout`, separately from the command. A copy of production data is the target, so requests that write (`POST`, `DELETE`) change only the copy.
 
+**Waiting for the app.** virtax reports a machine as running before the app in it has opened its port. `VIRTAX_CANARY` and `VIRTAX_PROMOTE` therefore open a tunnel to `port` until something listens there, and only then route a public port to the machine. They send no request, so the app's counters do not move. The stage fails at once if the machine stops, and after 5 minutes if nothing listens.
+
+**Several workers.** virtax chooses the worker for each new machine, and the plugin works the same wherever it lands: a point captured on one worker can start on another. A worker can hold a disk for a moment after its machine stops, and virtax refuses calls that need the disk until then. The plugin retries those calls for up to 5 minutes and logs which worker it is waiting for. A cleanup removes everything else first, so one held disk leaves nothing else behind. Stage logs name the worker of each machine.
+
 **No weighted canary.** A virtax public port routes to exactly one machine, so traffic cannot be split by weight. The canary gets its own public port (labelled `pipecd-port=canary`) next to the main one (`pipecd-port=main`).
 
 **Error rate.** The canary port gets no share of the main port's traffic, so an error rate needs requests from somewhere. `canary.errorRate` works like this:
@@ -146,3 +150,5 @@ go test ./plugin/
 The tests run every stage against an in-memory virtax served over gRPC, through the generated clients.
 
 `plugin/real_test.go` runs the demo's v1, v2, v2.1, v2.2 and v2.4 releases against a real cluster (build tag `integration`; see the file for the variables). `docs/evidence/integration-run.log` is one run.
+
+`plugin/real2w_test.go` makes a release and a rollback cross between two workers of a real cluster. It needs `VIRTAX_WORKERS` as well.

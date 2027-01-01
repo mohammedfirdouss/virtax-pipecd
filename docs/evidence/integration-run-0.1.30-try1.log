@@ -1,0 +1,89 @@
+# TestReal on virtax 0.1.30, started 2027-01-01T08:42:13Z, vx 0.1.30, built from ffa62d95155b3dc170f036f0379750c07e4de904.
+=== RUN   TestReal
+    real_test.go:320: [client] Created paylane-it-client-client (mch_796edc2a9d5219bdb00f) from 10.33.143.191:5000/paylane:v1
+    real_test.go:199: [dep-1-v1] --- VIRTAX_REHEARSE (10.33.143.191:5000/paylane:v1)
+    real_test.go:320: [dep-1-v1] No live machine yet, so there is no data to rehearse against. Skipping.
+    real_test.go:199: [dep-1-v1] --- VIRTAX_REHEARSE: ok in 0s
+    real_test.go:199: [dep-1-v1] --- VIRTAX_POINT (10.33.143.191:5000/paylane:v1)
+    real_test.go:320: [dep-1-v1] No live machine yet: nothing to capture. Skipping.
+    real_test.go:199: [dep-1-v1] --- VIRTAX_POINT: ok in 0s
+    real_test.go:199: [dep-1-v1] --- VIRTAX_PROMOTE (10.33.143.191:5000/paylane:v1)
+    real_test.go:320: [dep-1-v1] Nothing is live yet: made an empty data disk dsk_e05a34221cb373f85744 for /var/lib/paylane
+    real_test.go:320: [dep-1-v1] Created paylane-it-dep-1-v1 (mch_07fb6671062e455a2650) from 10.33.143.191:5000/paylane:v1
+    real_test.go:320: [dep-1-v1] Allocated the main port 10.33.143.191:31402
+    real_test.go:320: [dep-1-v1] Main port 10.33.143.191:31402 routes to mch_07fb6671062e455a2650
+    real_test.go:199: [dep-1-v1] --- VIRTAX_PROMOTE: ok in 2.982s
+    real_test.go:205: v1 serves through the main port: PayLane v1, ledger schema 1, 6 payments
+    real_test.go:210: [dep-2-v2] --- VIRTAX_REHEARSE (10.33.143.191:5000/paylane:v2)
+    real_test.go:320: [dep-2-v2] Captured point pnt_53b885b0de5237012274 of the live machine mch_07fb6671062e455a2650
+    real_test.go:320: [dep-2-v2] Copied the live data disk to dsk_ab928f066df0c5b34a1d
+    real_test.go:320: [dep-2-v2] Booted mch_28f0d8367128b16c2d26 from the new version 10.33.143.191:5000/paylane:v2 on the sealed network net_c1030cfa06693dae22b1 (egress: none), live data at /var/lib/paylane
+    real_test.go:320: [dep-2-v2] Running "paylane migrate" in the new version
+    real_test.go:320: [dep-2-v2] paylane v2: ledger at /var/lib/paylane is schema "1", this version wants 2
+        paylane v2: migration failed: row p3: cannot parse amount "imported:7,20 EUR"
+    real_test.go:320: [dep-2-v2] Removed the rehearsal machine, its disks, the point and the network
+    real_test.go:210: [dep-2-v2] --- VIRTAX_REHEARSE: FAILED: rehearsal failed: exit code 1 in 3.818s
+    real_test.go:227: [dep-3-v2.1] --- VIRTAX_REHEARSE (10.33.143.191:5000/paylane:v2.1)
+    real_test.go:320: [dep-3-v2.1] Captured point pnt_a76bac9a8037803a24c5 of the live machine mch_07fb6671062e455a2650
+    real_test.go:320: [dep-3-v2.1] Copied the live data disk to dsk_3e2177343b2612bde90c
+    real_test.go:320: [dep-3-v2.1] Booted mch_dd53006893ad798954b5 from the new version 10.33.143.191:5000/paylane:v2.1 on the sealed network net_81bedce8e95ad3adae57 (egress: none), live data at /var/lib/paylane
+    real_test.go:320: [dep-3-v2.1] Running "paylane migrate" in the new version
+    real_test.go:320: [dep-3-v2.1] paylane v2.1: ledger at /var/lib/paylane is schema "1", this version wants 2
+        migrated 6 rows to schema 2
+    real_test.go:320: [dep-3-v2.1] The rehearse command passed (exit code 0)
+    real_test.go:320: [dep-3-v2.1] Started mch_8eade7d44937214994d7 serving the new version on the migrated copy, on the sealed network (egress: none)
+    real_test.go:320: [dep-3-v2.1] GET /healthz: 200 OK
+    real_test.go:320: [dep-3-v2.1] GET /receipts: 200 OK
+    real_test.go:320: [dep-3-v2.1] Dress rehearsal of 10.33.143.191:5000/paylane:v2.1 passed: the migration and 2 requests against a copy of live data
+    real_test.go:320: [dep-3-v2.1] Removed the rehearsal machine, its disks, the point and the network
+    real_test.go:227: [dep-3-v2.1] --- VIRTAX_REHEARSE: ok in 5.768s
+    real_test.go:227: [dep-3-v2.1] --- VIRTAX_POINT (10.33.143.191:5000/paylane:v2.1)
+    real_test.go:320: [dep-3-v2.1] Captured point pnt_e629ee739d25c9b3e9e9 of mch_07fb6671062e455a2650 (version "v1") for rollback
+    real_test.go:227: [dep-3-v2.1] --- VIRTAX_POINT: ok in 110ms
+    real_test.go:228: [dep-3-v2.1] --- VIRTAX_CANARY (10.33.143.191:5000/paylane:v2.1)
+    real_test.go:320: [dep-3-v2.1] Copied the data disk of the live machine mch_07fb6671062e455a2650 (point pnt_11166dfe6550fb676cb1)
+    real_test.go:320: [dep-3-v2.1] Created paylane-it-dep-3-v2 (mch_7de560525505da355e45) from 10.33.143.191:5000/paylane:v2.1
+    real_test.go:320: [dep-3-v2.1] Allocated the canary port 10.33.143.191:32327
+    real_test.go:320: [dep-3-v2.1] Canary port 10.33.143.191:32327 routes to mch_7de560525505da355e45
+    real_test.go:320: [dep-3-v2.1] Memory 34 MiB of at most 200 MiB
+    real_test.go:320: [dep-3-v2.1] Memory 61 MiB of at most 200 MiB
+    real_test.go:320: [dep-3-v2.1] Memory 93 MiB of at most 200 MiB
+    real_test.go:320: [dep-3-v2.1] Memory 128 MiB of at most 200 MiB
+    real_test.go:320: [dep-3-v2.1] Memory 164 MiB of at most 200 MiB
+    real_test.go:320: [dep-3-v2.1] Memory 195 MiB of at most 200 MiB
+    real_test.go:228: [dep-3-v2.1] --- VIRTAX_CANARY: FAILED: check 7: memory 230 MiB is over the 200 MiB limit in 15.774s
+    real_test.go:231: [dep-3-v2.1] --- VIRTAX_ROLLBACK (10.33.143.191:5000/paylane:v2.1)
+    real_test.go:320: [dep-3-v2.1] The main port still routes to "mch_07fb6671062e455a2650": the new version never served it
+    real_test.go:320: [dep-3-v2.1] Released the canary port 10.33.143.191:32327
+    real_test.go:320: [dep-3-v2.1] Removed the new machine mch_7de560525505da355e45
+    real_test.go:231: [dep-3-v2.1] --- VIRTAX_ROLLBACK: ok in 247ms
+    real_test.go:235: machines of paylane-it: map[mch_07fb6671062e455a2650:release/PHASE_RUNNING]
+    real_test.go:239: [dep-4-v2.2] --- VIRTAX_REHEARSE (10.33.143.191:5000/paylane:v2.2)
+    real_test.go:320: [dep-4-v2.2] Captured point pnt_2fb0b335910c06d5fcd7 of the live machine mch_07fb6671062e455a2650
+    real_test.go:320: [dep-4-v2.2] Copied the live data disk to dsk_d7af9339ef4e4d6c9893
+    real_test.go:320: [dep-4-v2.2] Booted mch_d79b63b869e4e977003e from the new version 10.33.143.191:5000/paylane:v2.2 on the sealed network net_dccbb75feb9f17ed86ad (egress: none), live data at /var/lib/paylane
+    real_test.go:320: [dep-4-v2.2] Running "paylane migrate" in the new version
+    real_test.go:320: [dep-4-v2.2] paylane v2.2: ledger at /var/lib/paylane is schema "1", this version wants 2
+        migrated 6 rows to schema 2
+    real_test.go:320: [dep-4-v2.2] The rehearse command passed (exit code 0)
+    real_test.go:320: [dep-4-v2.2] Started mch_d5fa5b0eadfd5bb41749 serving the new version on the migrated copy, on the sealed network (egress: none)
+    real_test.go:320: [dep-4-v2.2] GET /healthz: 200 OK
+    real_test.go:320: [dep-4-v2.2] GET /receipts: 200 OK
+    real_test.go:320: [dep-4-v2.2] Dress rehearsal of 10.33.143.191:5000/paylane:v2.2 passed: the migration and 2 requests against a copy of live data
+    real_test.go:320: [dep-4-v2.2] Removed the rehearsal machine, its disks, the point and the network
+    real_test.go:239: [dep-4-v2.2] --- VIRTAX_REHEARSE: ok in 4.161s
+    real_test.go:239: [dep-4-v2.2] --- VIRTAX_POINT (10.33.143.191:5000/paylane:v2.2)
+    real_test.go:320: [dep-4-v2.2] Captured point pnt_06043b4c1afa5d74abeb of mch_07fb6671062e455a2650 (version "v1") for rollback
+    real_test.go:239: [dep-4-v2.2] --- VIRTAX_POINT: ok in 105ms
+    real_test.go:239: [dep-4-v2.2] --- VIRTAX_CANARY (10.33.143.191:5000/paylane:v2.2)
+    real_test.go:320: [dep-4-v2.2] Copied the data disk of the live machine mch_07fb6671062e455a2650 (point pnt_5c1d42013103a4a3afd3)
+    real_test.go:320: [dep-4-v2.2] Created paylane-it-dep-4-v2 (mch_6b911d49bfbf2b752f02) from 10.33.143.191:5000/paylane:v2.2
+    real_test.go:320: [dep-4-v2.2] Allocated the canary port 10.33.143.191:31213
+    real_test.go:320: [dep-4-v2.2] Canary port 10.33.143.191:31213 routes to mch_6b911d49bfbf2b752f02
+    real_test.go:239: [dep-4-v2.2] --- VIRTAX_CANARY: FAILED: check 1: tunnel to mch_6b911d49bfbf2b752f02:8080: rpc error: code = NotFound desc = nothing listens there inside the machine in 1.855s
+    real_test.go:239: VIRTAX_CANARY: check 1: tunnel to mch_6b911d49bfbf2b752f02:8080: rpc error: code = NotFound desc = nothing listens there inside the machine
+--- FAIL: TestReal (48.97s)
+FAIL
+FAIL	github.com/mohammedfirdouss/virtax-pipecd/plugin	49.004s
+FAIL
+# exit 1 at 2027-01-01T08:43:05Z

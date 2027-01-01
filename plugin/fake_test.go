@@ -4,7 +4,9 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"sync"
@@ -57,6 +59,83 @@ type cluster struct {
 	// serve, when set, answers Inside/Tunnel instead of health. An error
 	// stands for nothing listening on the port.
 	serve func(machine, method, path string) (int, string, error)
+	// starting is how many more tunnels are refused because the app is not
+	// listening yet.
+	starting int
+	// onRefuse, when set, runs with the lock held on each such refusal.
+	onRefuse func(machine string)
+
+	// workers are the cluster's workers, in its order. With none, machines are
+	// placed on no named worker and always start.
+	workers []string
+	// excluded workers take no new machine, as after `vx node exclude`.
+	excluded map[string]bool
+	// short is why a worker cannot start the machines placed on it yet: they
+	// stay stopped, wanted running, and say so as what they wait for.
+	short map[string]string
+	// pointOn is the worker each point was captured on.
+	pointOn map[string]string
+	// letGoAfter is how many calls for a disk are refused after its machine
+	// stops, before the worker has let the disk go.
+	letGoAfter int
+	held       map[string]*hold
+	// refusals counts the calls refused for each held disk.
+	refusals map[string]int
+}
+
+// hold is a disk a stopped machine's worker has not let go: left more calls
+// for it are refused.
+type hold struct {
+	worker string
+	left   int
+}
+
+// stillHeld refuses a call for disk while its former worker has it. It refuses
+// whichever worker asks, as virtax does from 0.1.22.
+func (c *cluster) stillHeld(disk string) error {
+	h := c.held[disk]
+	if h == nil {
+		return nil
+	}
+	if h.left == 0 {
+		delete(c.held, disk)
+		return nil
+	}
+	h.left--
+	c.refusals[disk]++
+	st, err := status.New(codes.FailedPrecondition, "a worker has not let the disk go yet").
+		WithDetails(&vxmachinepb.DiskNotLetGo{Disk: disk, Worker: h.worker})
+	if err != nil {
+		return err
+	}
+	return st.Err()
+}
+
+// place picks the worker of a new machine: on when given, or else the one with
+// the least memory given, the first of them on a tie. Workers are one size.
+func (c *cluster) place(on string) (string, error) {
+	if len(c.workers) == 0 {
+		return on, nil
+	}
+	given := map[string]uint64{}
+	for _, m := range c.machines {
+		if m.Wanted == vxmachinepb.Phase_PHASE_RUNNING {
+			given[m.GetOn()] += m.GetShape().GetMemory()
+		}
+	}
+	best := ""
+	for _, w := range c.workers {
+		if c.excluded[w] || on != "" && w != on {
+			continue
+		}
+		if best == "" || given[w] < given[best] {
+			best = w
+		}
+	}
+	if best == "" {
+		return "", status.Error(codes.ResourceExhausted, "no worker has room for the machine")
+	}
+	return best, nil
 }
 
 func newCluster(t *testing.T) (*cluster, *virtax.Client) {
@@ -72,6 +151,11 @@ func newCluster(t *testing.T) (*cluster, *virtax.Client) {
 		ports:    map[string]*vxclusterpb.PublicPort{},
 		exec:     func(string, []string) (int32, string) { return 0, "" },
 		health:   200,
+		excluded: map[string]bool{},
+		short:    map[string]string{},
+		pointOn:  map[string]string{},
+		held:     map[string]*hold{},
+		refusals: map[string]int{},
 	}
 	lis := bufconn.Listen(1 << 20)
 	srv := grpc.NewServer()
@@ -149,17 +233,33 @@ func (c machineSrv) Create(_ context.Context, r *machinepb.CreateRequest) (*vxcl
 	if d, ok := c.disks[boot]; !ok || d.Frozen {
 		return nil, status.Errorf(codes.FailedPrecondition, "boot disk %s missing or frozen", boot)
 	}
+	if err := c.stillHeld(boot); err != nil {
+		return nil, err
+	}
 	for _, d := range r.GetDevices() {
 		if b := d.GetBlock(); b != nil {
 			if disk, ok := c.disks[b.GetDisk()]; !ok || disk.Frozen {
 				return nil, status.Errorf(codes.FailedPrecondition, "disk %s of %s missing or frozen", b.GetDisk(), b.GetName())
 			}
+			if err := c.stillHeld(b.GetDisk()); err != nil {
+				return nil, err
+			}
 		}
 	}
 	shape.Devices = append([]*vxmachinepb.Device{block("boot", boot)}, r.GetDevices()...)
+	on, err := c.place(r.GetOn())
+	if err != nil {
+		return nil, err
+	}
 	m := &vxclusterpb.Placed{
 		Id: c.id("mch"), Name: r.GetDescribed().GetName(), Labels: r.GetDescribed().GetLabels().GetLabels(),
 		Shape: shape, Phase: vxmachinepb.Phase_PHASE_RUNNING, Wanted: vxmachinepb.Phase_PHASE_RUNNING,
+	}
+	if on != "" {
+		m.On = &on
+	}
+	if why := c.short[on]; why != "" {
+		m.Phase, m.Waiting = vxmachinepb.Phase_PHASE_STOPPED, &why
 	}
 	c.machines[m.Id] = m
 	c.starts[m.Id] = r.GetStart()
@@ -195,6 +295,13 @@ func (c machineSrv) Stop(_ context.Context, r *machinepb.StopRequest) (*vxcluste
 	if !ok {
 		return nil, missing("machine", r.GetMachine())
 	}
+	if m.Phase == vxmachinepb.Phase_PHASE_RUNNING && c.letGoAfter > 0 {
+		for _, d := range m.GetShape().GetDevices() {
+			if b := d.GetBlock(); b != nil {
+				c.held[b.GetDisk()] = &hold{worker: m.GetOn(), left: c.letGoAfter}
+			}
+		}
+	}
 	m.Phase, m.Wanted = vxmachinepb.Phase_PHASE_STOPPED, vxmachinepb.Phase_PHASE_STOPPED
 	return &vxclusterpb.Wanted{Machine: m.Id, Wanted: m.Wanted}, nil
 }
@@ -226,6 +333,13 @@ func (c machineSrv) Capture(_ context.Context, r *machinepb.CaptureRequest) (*vx
 	if !ok {
 		return nil, missing("machine", r.GetMachine())
 	}
+	for _, d := range m.GetShape().GetDevices() {
+		if b := d.GetBlock(); b != nil {
+			if err := c.stillHeld(b.GetDisk()); err != nil {
+				return nil, err
+			}
+		}
+	}
 	pt := &vxmachinepb.Point{
 		Id: c.id("pnt"), Of: m.Id, Name: r.GetDescribed().GetName(), Labels: r.GetDescribed().GetLabels().GetLabels(),
 		Shape: proto.Clone(m.Shape).(*vxmachinepb.Shape), Ready: true,
@@ -241,6 +355,7 @@ func (c machineSrv) Capture(_ context.Context, r *machinepb.CaptureRequest) (*vx
 		}
 	}
 	c.points[pt.Id] = pt
+	c.pointOn[pt.Id] = m.GetOn()
 	return pt, nil
 }
 
@@ -276,6 +391,9 @@ func (c diskSrv) Copy(_ context.Context, r *diskpb.CopyRequest) (*vxmachinepb.Di
 	defer c.mu.Unlock()
 	if _, ok := c.disks[r.GetDisk()]; !ok {
 		return nil, missing("disk", r.GetDisk())
+	}
+	if err := c.stillHeld(r.GetDisk()); err != nil {
+		return nil, err
 	}
 	d := c.newDisk(r.GetDescribed())
 	c.copyOf[d.Id] = r.GetDisk()
@@ -316,6 +434,9 @@ func (c diskSrv) Remove(_ context.Context, r *diskpb.RemoveRequest) (*diskpb.Rem
 				return nil, status.Errorf(codes.FailedPrecondition, "disk %s in use by %s", r.GetDisk(), m.Id)
 			}
 		}
+	}
+	if err := c.stillHeld(r.GetDisk()); err != nil {
+		return nil, err
 	}
 	delete(c.disks, r.GetDisk())
 	return &diskpb.RemoveAnswer{Removed: r.GetDisk()}, nil
@@ -506,11 +627,24 @@ func (c insideSrv) Tunnel(s grpc.BidiStreamingServer[insidepb.TunnelRequest, ins
 	c.mu.Lock()
 	_, ok := c.machines[machine]
 	code, serve := c.health, c.serve
+	refused := c.starting > 0
+	if refused {
+		c.starting--
+		if ok && c.onRefuse != nil {
+			c.onRefuse(machine)
+		}
+	}
 	c.mu.Unlock()
 	if !ok {
 		return missing("machine", machine)
 	}
+	if refused {
+		return status.Error(codes.NotFound, "nothing listens there inside the machine")
+	}
 	chunk, err := s.Recv()
+	if errors.Is(err, io.EOF) { // the caller only dialled
+		return nil
+	}
 	if err != nil {
 		return err
 	}

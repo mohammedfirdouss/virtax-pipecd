@@ -1,0 +1,253 @@
+# Upgrade of the mf-virtax cluster from virtax 0.1.27 to 0.1.30, 1 Jan 2027 (UTC).
+# Steps: live machine synced and stopped (one worker cannot be drained); virtax-install up with 0.1.28, then 0.1.29,
+# then raise_after = 0 and up again (rules 15 -> 16), then 0.1.30; vx upgraded to 0.1.30; live machine started.
+
+# pre-upgrade, 2027-01-01T08:36:59Z
+$ vx version
+vx 0.1.27, built from 8b14ca6b60289398feee5ab58a68d2617f6577f2.
+$ vx cluster version
+The cluster runs build c4473dc9b62ba4b2.
+It applies changes by rules 15.
+$ vx node list
+NAME       KIND     ARCHITECTURE  ADDRESS         MEMBERSHIP  PLACEMENT  HEALTH  BUILD             RULES
+ctl-0      control  x86-64        10.255.255.251                                 c4473dc9b62ba4b2  5-15
+ingress-0  ingress  x86-64        10.255.255.250  serving                alive   c4473dc9b62ba4b2  5-15
+worker-0   worker   x86-64        10.255.255.249  serving     included   alive   c4473dc9b62ba4b2  5-15
+$ vx machine list
+ID                        NAME              KIND  PHASE    CPUS  MEMORY   WORKER
+mch_efdba3ecca222a911ff8  paylane-607aa413  oci   running  1     512 MiB  worker-0
+$ vx point list
+ID                        NAME                     MACHINE                   KIND  READY
+pnt_148cab2d0e6839b6be79  paylane-before-a66f1a59  mch_b341bafbedd22445da86  oci   yes
+pnt_3c52c8baff8eb880b473  paylane-before-87526995  mch_b341bafbedd22445da86  oci   yes
+pnt_4dc2d34bfba7a901c40d  paylane-before-607aa413  mch_24cec21dff5e4118d945  oci   yes
+$ vx disk list
+ID                        NAME                   SIZE    STATE   IMAGE
+dsk_531168d00d90e05858f2                         10 GiB  frozen  10.33.143.191:5000/paylane:v2.3
+dsk_834ed08f8d5397253d97                         64 MiB  frozen
+dsk_68e295960d563c66c0e1                         10 GiB  frozen  10.33.143.191:5000/paylane:v2.3
+dsk_26eb661edcc0fc71964d                         64 MiB  frozen
+dsk_db6781c6c5ead762a7c2                         10 GiB  frozen  10.33.143.191:5000/paylane:v2.2
+dsk_cb4b074196736d66da05                         64 MiB  frozen
+dsk_23dc0efc9a99c0362334  paylane-607aa413-data  64 MiB  ready
+dsk_11bf302bc98fd3eedfbf  paylane-607aa413-boot  10 GiB  ready   10.33.143.191:5000/paylane:v2.2
+$ vx port list
+ID                        NAME          ADDRESS                  TO                                  FROM
+prt_a7e6a9c25c7a6c08626b  paylane-main  10.33.143.191:31828/tcp  mch_efdba3ecca222a911ff8:eth0:8080  everyone
+$ vx network list
+ID                        NAME     CONNECTED  LEARNED
+net_b0d433f8ca0f2d3066b7  paylane
+
+######## up-0.1.28.log
+virtax-install: the cluster file is cluster.toml, and its state is in ./.virtax-state
+virtax-install: target release 0.1.28 (the host module built on each worker from virtax-host-dkms_0.1.28_all.deb)
+virtax-install: running preflight checks over SSH...
+  ok: ctl-0 (boxd@10.33.143.191)
+  ok: ingress-0 (boxd@10.33.143.191)
+  ok: worker-0 (boxd@10.33.143.191)
+  warning: worker 'worker-0''s pool file /var/lib/virtax/pool.img, on the same file system as its layers, may still grow by 62.7 GiB, which would leave 13.7 GiB of the 20 GiB the worker keeps free: once it has grown, its machines' writes wait for room
+virtax-install: every node is on one host, a single node: each takes an address of its own from 10.255.255.248/29 (worker 10.255.255.249, ingress 10.255.255.250, control 10.255.255.251); the API is reached at 10.33.143.191:7400
+virtax-install: converging control node 'ctl-0' on boxd@10.33.143.191 (server release 0.1.27 -> 0.1.28)...
+  virtax-node[control]: downloading virtax-server-linux-x86_64.tar.gz
+  virtax-node[control]: the single node's network is made again by the release's program
+  virtax-node[control]: virtax-control.service runs another program than the release's /usr/local/bin/virtax-control
+  virtax-node[control]: virtax-console.service runs another program than the release's /usr/local/bin/virtax-console
+  virtax-node[control]: virtax-control.service restarted
+  virtax-node[control]: virtax-console.service restarted
+virtax-install: connected to control plane leader ctl-0
+virtax-install: upgrading worker 'worker-0' on boxd@10.33.143.191 (server release 0.1.27 -> 0.1.28, guest bundle 0.1.27 -> 0.1.28)...
+  draining worker 'worker-0'...
+  worker 'worker-0' is drained
+  worker 'worker-0' holds nothing of any machine
+  virtax-node[worker]: downloading manifest.json
+  virtax-node[worker]: downloading virtax-server-linux-x86_64.tar.gz
+  virtax-node[worker]: downloading virtax-host-dkms_0.1.28_all.deb
+  virtax-node[worker]: installing virtax-host-dkms_0.1.28_all.deb: DKMS builds the host module for kernel 6.18.0-boxd7
+  virtax-node[worker]: stopping worker services to replace virtax_host
+  virtax-node[worker]: the host module DKMS built for kernel 6.18.0-boxd7 is loaded: ABI 2, source 3c837a3399a50fb7d1853b7eacb886941d5397dc1d56c750f46ae073357ed684
+  virtax-node[worker]: this host forwards packets already: left as it is
+  virtax-node[worker]: downloading virtax-guest-x86_64.tar.gz
+  virtax-node[worker]: the single node's network is already up to date
+  virtax-node[worker]: virtax-storage and virtax-worker restarted
+  undrained worker 'worker-0'
+virtax-install: converging ingress node 'ingress-0' on boxd@10.33.143.191 (server release 0.1.27 -> 0.1.28)...
+  virtax-node[ingress]: downloading virtax-server-linux-x86_64.tar.gz
+  virtax-node[ingress]: this host forwards packets already: left as it is
+  virtax-node[ingress]: the single node's network is already up to date
+  virtax-node[ingress]: virtax-ingress.service restarted
+
+Virtax 0.1.28 is up!
+  control nodes: 1
+  joined learners: 2
+  state directory: ./.virtax-state
+  operator API key: ./.virtax-state/api-key
+  control API for callers: 10.33.143.191:7400
+  web console: http://10.255.255.251:7480
+0.80user 0.19system 0:44.74elapsed 2%CPU (0avgtext+0avgdata 10888maxresident)k
+1736inputs+16outputs (4major+16894minor)pagefaults 0swaps
+
+######## up-0.1.29.log
+virtax-install: the cluster file is cluster.toml, and its state is in ./.virtax-state
+virtax-install: target release 0.1.29 (the host module built on each worker from virtax-host-dkms_0.1.29_all.deb)
+virtax-install: running preflight checks over SSH...
+  ok: ctl-0 (boxd@10.33.143.191)
+  ok: ingress-0 (boxd@10.33.143.191)
+  ok: worker-0 (boxd@10.33.143.191)
+  warning: worker 'worker-0''s pool file /var/lib/virtax/pool.img, on the same file system as its layers, may still grow by 62.7 GiB, which would leave 13.7 GiB of the 20 GiB the worker keeps free: once it has grown, its machines' writes wait for room
+virtax-install: every node is on one host, a single node: each takes an address of its own from 10.255.255.248/29 (worker 10.255.255.249, ingress 10.255.255.250, control 10.255.255.251); the API is reached at 10.33.143.191:7400
+virtax-install: converging control node 'ctl-0' on boxd@10.33.143.191 (server release 0.1.28 -> 0.1.29)...
+  virtax-node[control]: downloading virtax-server-linux-x86_64.tar.gz
+  virtax-node[control]: the single node's network is made again by the release's program
+  virtax-node[control]: virtax-control.service runs another program than the release's /usr/local/bin/virtax-control
+  virtax-node[control]: virtax-console.service runs another program than the release's /usr/local/bin/virtax-console
+  virtax-node[control]: virtax-control.service restarted
+  virtax-node[control]: virtax-console.service restarted
+virtax-install: connected to control plane leader ctl-0
+virtax-install: upgrading worker 'worker-0' on boxd@10.33.143.191 (server release 0.1.28 -> 0.1.29, guest bundle 0.1.28 -> 0.1.29)...
+  draining worker 'worker-0'...
+  worker 'worker-0' is drained
+  worker 'worker-0' holds nothing of any machine
+  virtax-node[worker]: downloading manifest.json
+  virtax-node[worker]: downloading virtax-server-linux-x86_64.tar.gz
+  virtax-node[worker]: downloading virtax-host-dkms_0.1.29_all.deb
+  virtax-node[worker]: installing virtax-host-dkms_0.1.29_all.deb: DKMS builds the host module for kernel 6.18.0-boxd7
+  virtax-node[worker]: the loaded host module is built from the release's source 3c837a3399a50fb7d1853b7eacb886941d5397dc1d56c750f46ae073357ed684: it stays loaded
+  virtax-node[worker]: this host forwards packets already: left as it is
+  virtax-node[worker]: downloading virtax-guest-x86_64.tar.gz
+  virtax-node[worker]: the single node's network is already up to date
+  virtax-node[worker]: virtax-storage.service runs another program than the release's /usr/local/bin/virtax-worker
+  virtax-node[worker]: virtax-worker.service runs another program than the release's /usr/local/bin/virtax-worker
+  virtax-node[worker]: virtax-storage and virtax-worker restarted
+  undrained worker 'worker-0'
+virtax-install: converging ingress node 'ingress-0' on boxd@10.33.143.191 (server release 0.1.28 -> 0.1.29)...
+  virtax-node[ingress]: downloading virtax-server-linux-x86_64.tar.gz
+  virtax-node[ingress]: this host forwards packets already: left as it is
+  virtax-node[ingress]: the single node's network is already up to date
+  virtax-node[ingress]: virtax-ingress.service is already up to date
+
+Virtax 0.1.29 is up!
+  control nodes: 1
+  joined learners: 2
+  state directory: ./.virtax-state
+  operator API key: ./.virtax-state/api-key
+  control API for callers: 10.33.143.191:7400
+  web console: http://10.255.255.251:7480
+
+######## up-0.1.29-raise.log
+virtax-install: the cluster file is cluster.toml, and its state is in ./.virtax-state
+virtax-install: target release 0.1.29 (the host module built on each worker from virtax-host-dkms_0.1.29_all.deb)
+virtax-install: running preflight checks over SSH...
+  ok: ctl-0 (boxd@10.33.143.191)
+  ok: ingress-0 (boxd@10.33.143.191)
+  ok: worker-0 (boxd@10.33.143.191)
+  warning: worker 'worker-0''s pool file /var/lib/virtax/pool.img, on the same file system as its layers, may still grow by 62.7 GiB, which would leave 13.7 GiB of the 20 GiB the worker keeps free: once it has grown, its machines' writes wait for room
+virtax-install: every node is on one host, a single node: each takes an address of its own from 10.255.255.248/29 (worker 10.255.255.249, ingress 10.255.255.250, control 10.255.255.251); the API is reached at 10.33.143.191:7400
+virtax-install: converging control node 'ctl-0' on boxd@10.33.143.191 (control.toml changed)...
+  virtax-node[control]: control binaries 0.1.29 are already installed
+  virtax-node[control]: the single node's network is already up to date
+  virtax-node[control]: virtax-control.service restarted
+  virtax-node[control]: virtax-console.service is already up to date
+virtax-install: connected to control plane leader ctl-0
+virtax-install: upgrading worker 'worker-0' on boxd@10.33.143.191 (worker.toml changed)...
+  draining worker 'worker-0'...
+  worker 'worker-0' is drained
+  worker 'worker-0' holds nothing of any machine
+  virtax-node[worker]: downloading manifest.json
+  virtax-node[worker]: worker binaries 0.1.29 are already installed
+  virtax-node[worker]: this host forwards packets already: left as it is
+  virtax-node[worker]: guest bundle 0.1.29 is already installed
+  virtax-node[worker]: the single node's network is already up to date
+  virtax-node[worker]: virtax-storage.service is already up to date
+  virtax-node[worker]: virtax-worker.service restarted
+  undrained worker 'worker-0'
+virtax-install: converging ingress node 'ingress-0' on boxd@10.33.143.191 (ingress.toml changed)...
+  virtax-node[ingress]: ingress binary 0.1.29 is already installed
+  virtax-node[ingress]: this host forwards packets already: left as it is
+  virtax-node[ingress]: the single node's network is already up to date
+  virtax-node[ingress]: virtax-ingress.service restarted
+
+Virtax 0.1.29 is up!
+  control nodes: 1
+  joined learners: 2
+  state directory: ./.virtax-state
+  operator API key: ./.virtax-state/api-key
+  control API for callers: 10.33.143.191:7400
+  web console: http://10.255.255.251:7480
+
+######## up-0.1.30.log
+virtax-install: the cluster file is cluster.toml, and its state is in ./.virtax-state
+virtax-install: target release 0.1.30 (the host module built on each worker from virtax-host-dkms_0.1.30_all.deb)
+virtax-install: running preflight checks over SSH...
+  ok: ctl-0 (boxd@10.33.143.191)
+  ok: ingress-0 (boxd@10.33.143.191)
+  ok: worker-0 (boxd@10.33.143.191)
+  warning: worker 'worker-0''s pool file /var/lib/virtax/pool.img, on the same file system as its layers, may still grow by 62.7 GiB, which would leave 13.7 GiB of the 20 GiB the worker keeps free: once it has grown, its machines' writes wait for room
+virtax-install: every node is on one host, a single node: each takes an address of its own from 10.255.255.248/29 (worker 10.255.255.249, ingress 10.255.255.250, control 10.255.255.251); the API is reached at 10.33.143.191:7400
+virtax-install: converging control node 'ctl-0' on boxd@10.33.143.191 (server release 0.1.29 -> 0.1.30)...
+  virtax-node[control]: downloading virtax-server-linux-x86_64.tar.gz
+  virtax-node[control]: the single node's network is made again by the release's program
+  virtax-node[control]: virtax-control.service runs another program than the release's /usr/local/bin/virtax-control
+  virtax-node[control]: virtax-console.service runs another program than the release's /usr/local/bin/virtax-console
+  virtax-node[control]: virtax-control.service restarted
+  virtax-node[control]: virtax-console.service restarted
+virtax-install: connected to control plane leader ctl-0
+virtax-install: upgrading worker 'worker-0' on boxd@10.33.143.191 (server release 0.1.29 -> 0.1.30, guest bundle 0.1.29 -> 0.1.30)...
+  draining worker 'worker-0'...
+  worker 'worker-0' is drained
+  worker 'worker-0' holds nothing of any machine
+  virtax-node[worker]: downloading manifest.json
+  virtax-node[worker]: downloading virtax-server-linux-x86_64.tar.gz
+  virtax-node[worker]: downloading virtax-host-dkms_0.1.30_all.deb
+  virtax-node[worker]: installing virtax-host-dkms_0.1.30_all.deb: DKMS builds the host module for kernel 6.18.0-boxd7
+  virtax-node[worker]: the loaded host module is built from the release's source 3c837a3399a50fb7d1853b7eacb886941d5397dc1d56c750f46ae073357ed684: it stays loaded
+  virtax-node[worker]: this host forwards packets already: left as it is
+  virtax-node[worker]: downloading virtax-guest-x86_64.tar.gz
+  virtax-node[worker]: the single node's network is already up to date
+  virtax-node[worker]: virtax-storage.service runs another program than the release's /usr/local/bin/virtax-worker
+  virtax-node[worker]: virtax-worker.service runs another program than the release's /usr/local/bin/virtax-worker
+  virtax-node[worker]: virtax-storage and virtax-worker restarted
+  undrained worker 'worker-0'
+virtax-install: converging ingress node 'ingress-0' on boxd@10.33.143.191 (server release 0.1.29 -> 0.1.30)...
+  virtax-node[ingress]: downloading virtax-server-linux-x86_64.tar.gz
+  virtax-node[ingress]: this host forwards packets already: left as it is
+  virtax-node[ingress]: the single node's network is already up to date
+  virtax-node[ingress]: virtax-ingress.service is already up to date
+
+Virtax 0.1.30 is up!
+  control nodes: 1
+  joined learners: 2
+  state directory: ./.virtax-state
+  operator API key: ./.virtax-state/api-key
+  control API for callers: 10.33.143.191:7400
+  web console: http://10.255.255.251:7480
+0.56user 0.19system 0:41.28elapsed 1%CPU (0avgtext+0avgdata 10624maxresident)k
+0inputs+16outputs (0major+17024minor)pagefaults 0swaps
+
+# post-upgrade, 2027-01-01T08:42:03Z
+$ vx version
+vx 0.1.30, built from ffa62d95155b3dc170f036f0379750c07e4de904.
+$ vx cluster version
+The cluster runs build dba406df9d07b3d9.
+It applies changes by rules 16.
+$ vx node list
+NAME       KIND     ARCHITECTURE  ADDRESS         MEMBERSHIP  PLACEMENT  HEALTH  BUILD             RULES
+ctl-0      control  x86-64        10.255.255.251                                 dba406df9d07b3d9  5-16
+ingress-0  ingress  x86-64        10.255.255.250  serving                alive   dba406df9d07b3d9  5-16
+worker-0   worker   x86-64        10.255.255.249  serving     included   alive   dba406df9d07b3d9  5-16
+$ vx machine list
+ID                        NAME              KIND  PHASE    CPUS  MEMORY   WORKER
+mch_efdba3ecca222a911ff8  paylane-607aa413  oci   running  1     512 MiB  worker-0
+$ vx machine exec mch_efdba3ecca222a911ff8 -- wget -qO- 127.0.0.1:8080/
+PayLane v2.2, ledger schema 2, 6 payments
+
+$ vx point list
+ID                        NAME                     MACHINE                   KIND  READY
+pnt_148cab2d0e6839b6be79  paylane-before-a66f1a59  mch_b341bafbedd22445da86  oci   yes
+pnt_3c52c8baff8eb880b473  paylane-before-87526995  mch_b341bafbedd22445da86  oci   yes
+pnt_4dc2d34bfba7a901c40d  paylane-before-607aa413  mch_24cec21dff5e4118d945  oci   yes
+$ vx port list
+ID                        NAME          ADDRESS                  TO                                  FROM
+prt_a7e6a9c25c7a6c08626b  paylane-main  10.33.143.191:31828/tcp  mch_efdba3ecca222a911ff8:eth0:8080  everyone
+
+$ # from a client machine on the paylane network (08:49:18Z): wget -qO- http://10.33.143.191:31828/
+PayLane v2.2, ledger schema 2, 6 payments

@@ -277,7 +277,7 @@ func (r *run) createFromImage(ctx context.Context, name string, labels map[strin
 	if err != nil {
 		return nil, err
 	}
-	m, err := r.vx.Machine.Create(ctx, &machinepb.CreateRequest{
+	m, err := r.createMachine(ctx, name, &machinepb.CreateRequest{
 		Start: &vxmachinepb.Start{From: &vxmachinepb.Start_Oci{Oci: &vxmachinepb.FromOci{
 			Disk:   d,
 			Size:   &vxmachinepb.Size{Cpus: r.spec.cpus(), Memory: r.spec.memoryBytes()},
@@ -290,6 +290,15 @@ func (r *run) createFromImage(ctx context.Context, name string, labels map[strin
 		return nil, fmt.Errorf("create machine %s: %w", name, err)
 	}
 	return m, nil
+}
+
+// createMachine creates a machine once no worker still holds its disks.
+func (r *run) createMachine(ctx context.Context, name string, req *machinepb.CreateRequest) (m *vxclusterpb.Placed, err error) {
+	err = r.retryHeld(ctx, "create "+name, func() error {
+		m, err = r.vx.Machine.Create(ctx, req)
+		return err
+	})
+	return m, err
 }
 
 // releaseData is the data disk of a new release machine: a copy of the live
@@ -347,7 +356,7 @@ func (r *run) copyData(ctx context.Context, pt *vxmachinepb.Point, name string, 
 		if !ok {
 			return nil, fmt.Errorf("point %s has no disk for device %s", pt.GetId(), b.GetName())
 		}
-		c, err := r.vx.Disk.Copy(ctx, &diskpb.CopyRequest{Disk: src, Described: described(name+"-"+b.GetName(), labels)})
+		c, err := r.copyDisk(ctx, src, described(name+"-"+b.GetName(), labels))
 		if err != nil {
 			return nil, fmt.Errorf("copy disk %s of point %s: %w", b.GetName(), pt.GetId(), err)
 		}
@@ -399,17 +408,23 @@ func noEgress() *vxmachinepb.Egress {
 	return &vxmachinepb.Egress{Egress: &vxmachinepb.Egress_Everything{Everything: false}}
 }
 
-// waitPhase polls Machine/Get until the machine is in phase.
+// waitPhase polls Machine/Get until the machine is in phase. When it gives up,
+// the error says what virtax last said the machine waits for.
 func (r *run) waitPhase(ctx context.Context, id string, phase vxmachinepb.Phase) error {
 	ctx, cancel := context.WithTimeout(ctx, readyTimeout)
 	defer cancel()
+	waiting := ""
 	for {
 		m, err := r.vx.Machine.Get(ctx, &machinepb.GetRequest{Machine: id})
 		if err != nil {
-			return fmt.Errorf("wait for %s: %w", id, err)
+			return fmt.Errorf("wait for %s%s: %w", id, waiting, err)
 		}
 		if m.GetPhase() == phase {
 			return nil
+		}
+		waiting = ""
+		if w := m.GetWaiting(); w != "" {
+			waiting = fmt.Sprintf(" (waiting for: %s)", w)
 		}
 		if off := m.GetCalledOff(); off != nil && m.GetWanted() == phase {
 			return fmt.Errorf("machine %s: called off: %s", id, off.GetWhy())
@@ -419,7 +434,7 @@ func (r *run) waitPhase(ctx context.Context, id string, phase vxmachinepb.Phase)
 		}
 		select {
 		case <-ctx.Done():
-			return fmt.Errorf("machine %s did not reach %s: %w", id, phase, ctx.Err())
+			return fmt.Errorf("machine %s did not reach %s%s: %w", id, phase, waiting, ctx.Err())
 		case <-time.After(pollInterval):
 		}
 	}
@@ -428,32 +443,98 @@ func (r *run) waitPhase(ctx context.Context, id string, phase vxmachinepb.Phase)
 // removeMachine stops and removes a machine and the disks it leaves. A machine
 // that is already gone counts as removed.
 func (r *run) removeMachine(ctx context.Context, id string) error {
+	left, err := r.removeMachineOnly(ctx, id)
+	if err != nil {
+		return err
+	}
+	return r.removeDisks(ctx, left)
+}
+
+// removeMachineOnly stops and removes a machine and returns the disks it leaves.
+func (r *run) removeMachineOnly(ctx context.Context, id string) ([]string, error) {
 	if _, err := r.vx.Machine.Stop(ctx, &machinepb.StopRequest{Machine: id}); err != nil {
 		if notFound(err) {
-			return nil
+			return nil, nil
 		}
-		return fmt.Errorf("stop %s: %w", id, err)
+		return nil, fmt.Errorf("stop %s: %w", id, err)
 	}
 	if err := r.waitPhase(ctx, id, vxmachinepb.Phase_PHASE_STOPPED); err != nil {
-		return err
+		return nil, err
 	}
 	a, err := r.vx.Machine.Remove(ctx, &machinepb.RemoveRequest{Machine: id})
 	if err != nil {
 		if notFound(err) {
-			return nil
+			return nil, nil
 		}
-		return fmt.Errorf("remove %s: %w", id, err)
+		return nil, fmt.Errorf("remove %s: %w", id, err)
 	}
-	var errs []error
-	for _, d := range a.GetLeft() {
-		if _, err := r.vx.Disk.Remove(ctx, &diskpb.RemoveRequest{Disk: d}); err != nil && !notFound(err) {
-			errs = append(errs, fmt.Errorf("remove disk %s: %w", d, err))
-		}
-	}
-	return errors.Join(errs...)
+	return a.GetLeft(), nil
 }
 
 // --- disks and points ---
+
+// copyDisk copies a disk once no worker still holds it.
+func (r *run) copyDisk(ctx context.Context, disk string, d *vxmachinepb.Described) (c *vxmachinepb.Disk, err error) {
+	err = r.retryHeld(ctx, "copy disk "+disk, func() error {
+		c, err = r.vx.Disk.Copy(ctx, &diskpb.CopyRequest{Disk: disk, Described: d})
+		return err
+	})
+	return c, err
+}
+
+// removeDisks removes disks, waiting for those a worker still holds. They
+// share one time limit, and a held disk does not keep the others waiting.
+func (r *run) removeDisks(ctx context.Context, disks []string) error {
+	held, err := r.tryRemoveDisks(ctx, disks)
+	return errors.Join(err, r.removeHeldDisks(ctx, held))
+}
+
+// removeHeldDisks removes disks that a worker held when they were last tried.
+// When it gives up, the error names every disk still held.
+func (r *run) removeHeldDisks(ctx context.Context, held []string) error {
+	if len(held) == 0 {
+		return nil
+	}
+	var errs []error
+	err := r.retryHeld(ctx, "remove disk "+strings.Join(held, ", "), func() error {
+		var refused []error
+		var still []string
+		for _, d := range held {
+			switch err := r.removeDisk(ctx, d); {
+			case notLetGo(err) != nil:
+				still, refused = append(still, d), append(refused, err)
+			case err != nil:
+				errs = append(errs, err)
+			}
+		}
+		held = still
+		return errors.Join(refused...)
+	})
+	return errors.Join(append(errs, err)...)
+}
+
+// tryRemoveDisks asks once for each disk to be removed, and returns those that
+// a worker still holds.
+func (r *run) tryRemoveDisks(ctx context.Context, disks []string) (held []string, err error) {
+	var errs []error
+	for _, d := range disks {
+		if err := r.removeDisk(ctx, d); notLetGo(err) != nil {
+			held = append(held, d)
+		} else {
+			errs = append(errs, err)
+		}
+	}
+	return held, errors.Join(errs...)
+}
+
+// removeDisk asks once for a disk to be removed. One that is already gone
+// counts as removed.
+func (r *run) removeDisk(ctx context.Context, disk string) error {
+	if _, err := r.vx.Disk.Remove(ctx, &diskpb.RemoveRequest{Disk: disk}); err != nil && !notFound(err) {
+		return fmt.Errorf("remove disk %s: %w", disk, err)
+	}
+	return nil
+}
 
 func (r *run) waitDisk(ctx context.Context, id string) error {
 	ctx, cancel := context.WithTimeout(ctx, readyTimeout)
@@ -475,7 +556,11 @@ func (r *run) capture(ctx context.Context, machine, name string, labels map[stri
 	if res, err := r.exec(ctx, machine, []string{"sync"}); err != nil || !res.ok() {
 		r.log.Infof("Could not flush %s before capturing it (%v %s); recent writes may be missing from copies of its disks", machine, err, res)
 	}
-	p, err := r.vx.Machine.Capture(ctx, &machinepb.CaptureRequest{Machine: machine, Described: described(name, labels)})
+	var p *vxmachinepb.Point
+	err := r.retryHeld(ctx, "capture "+machine, func() (err error) {
+		p, err = r.vx.Machine.Capture(ctx, &machinepb.CaptureRequest{Machine: machine, Described: described(name, labels)})
+		return err
+	})
 	if err != nil {
 		return nil, fmt.Errorf("capture %s: %w", machine, err)
 	}
@@ -501,7 +586,7 @@ func (r *run) waitPoint(ctx context.Context, id string) (*vxmachinepb.Point, err
 func (r *run) fork(ctx context.Context, pt *vxmachinepb.Point, network string, egress *vxmachinepb.Egress, name string, labels map[string]string) (*vxclusterpb.Placed, error) {
 	copies := map[string]string{}
 	for _, d := range pt.GetDisks() {
-		c, err := r.vx.Disk.Copy(ctx, &diskpb.CopyRequest{Disk: d.GetDisk(), Described: described(name+"-"+d.GetName(), labels)})
+		c, err := r.copyDisk(ctx, d.GetDisk(), described(name+"-"+d.GetName(), labels))
 		if err != nil {
 			return nil, fmt.Errorf("copy disk %s of point %s: %w", d.GetName(), pt.GetId(), err)
 		}
@@ -530,7 +615,7 @@ func (r *run) fork(ctx context.Context, pt *vxmachinepb.Point, network string, e
 			}}})
 		}
 	}
-	m, err := r.vx.Machine.Create(ctx, &machinepb.CreateRequest{
+	m, err := r.createMachine(ctx, name, &machinepb.CreateRequest{
 		Start:     &vxmachinepb.Start{From: &vxmachinepb.Start_Point{Point: &vxmachinepb.FromPoint{Point: pt.GetId(), Disk: boot}}},
 		Described: described(name, labels),
 		Devices:   devices,
@@ -542,6 +627,69 @@ func (r *run) fork(ctx context.Context, pt *vxmachinepb.Point, network string, e
 }
 
 // --- inside ---
+
+// waitListening waits until something in the machine listens on the app's
+// port. A running machine's app may still be starting: a check made then would
+// fail a good version, and a public port routed then would drop connections.
+func (r *run) waitListening(ctx context.Context, machine string) error {
+	ctx, cancel := context.WithTimeout(ctx, readyTimeout)
+	defer cancel()
+	for {
+		err := r.dial(ctx, machine)
+		if err == nil {
+			return nil
+		}
+		if !notFound(err) {
+			return err
+		}
+		m, gerr := r.vx.Machine.Get(ctx, &machinepb.GetRequest{Machine: machine})
+		if gerr != nil {
+			return fmt.Errorf("wait for %s to listen: %w", machine, gerr)
+		}
+		if m.GetPhase() != vxmachinepb.Phase_PHASE_RUNNING {
+			return fmt.Errorf("machine %s stopped (%s) before it listened on port %d", machine, m.GetPhase(), r.spec.Port)
+		}
+		select {
+		case <-ctx.Done():
+			return fmt.Errorf("nothing listens on port %d in %s: %w", r.spec.Port, machine, ctx.Err())
+		case <-time.After(pollInterval):
+		}
+	}
+}
+
+// dialTimeout is how long dial waits for a refusal, which comes at once.
+var dialTimeout = 2 * time.Second
+
+// endsFirst reports whether ctx's own deadline is the one dctx, made from it, ends at.
+func endsFirst(ctx, dctx context.Context) bool {
+	outer, ok := ctx.Deadline()
+	inner, _ := dctx.Deadline()
+	return ok && !inner.Before(outer)
+}
+
+// dial opens a tunnel to the app's port and sends nothing, so the app counts
+// no request. The error is NotFound when nothing listens there.
+func (r *run) dial(ctx context.Context, machine string) error {
+	dctx, cancel := context.WithTimeout(ctx, dialTimeout)
+	defer cancel()
+	s, err := r.vx.Inside.Tunnel(dctx)
+	if err == nil {
+		err = s.Send(&insidepb.TunnelRequest{Request: &insidepb.TunnelRequest_Start{Start: &insidepb.TunnelStart{
+			Machine: machine, To: &insidepb.TunnelStart_Port{Port: &insidepb.Port{Port: r.spec.Port}},
+		}}})
+	}
+	if err == nil {
+		_ = s.CloseSend()
+		_, err = s.Recv()
+	}
+	// An app that keeps a silent connection open has accepted it. When ctx ends
+	// before dialTimeout, running out of time says nothing about the app.
+	silent := status.Code(err) == codes.DeadlineExceeded && ctx.Err() == nil && !endsFirst(ctx, dctx)
+	if err == nil || errors.Is(err, io.EOF) || silent {
+		return nil
+	}
+	return fmt.Errorf("tunnel to %s:%d: %w", machine, r.spec.Port, err)
+}
 
 // httpGet asks the app for path on its port over Inside/Tunnel, the
 // machine's own channel through the control API. It needs no route from
@@ -627,7 +775,9 @@ func (r *run) exec(ctx context.Context, machine string, command []string) (execR
 	if err := s.Send(start); err != nil {
 		return execResult{}, fmt.Errorf("exec in %s: %w", machine, err)
 	}
-	if err := s.Send(eof); err != nil {
+	// EOF here means the call has already ended, as when the command finished at
+	// once: Recv has what it wrote and how it ended.
+	if err := s.Send(eof); err != nil && !errors.Is(err, io.EOF) {
 		return execResult{}, fmt.Errorf("exec in %s: %w", machine, err)
 	}
 	var out strings.Builder

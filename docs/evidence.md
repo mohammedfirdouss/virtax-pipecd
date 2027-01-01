@@ -198,6 +198,47 @@ The restored machine carries `pipecd-version: v2.2` and answered `PayLane v2.2, 
 - ![deployments 2](evidence/screenshots/pipecd-deployments-2.png) The deployments of both runs.
 - ![apps 2](evidence/screenshots/pipecd-applications-2.png) paylane at the end of the second run: running commit a2ff369 (v2.2).
 
+## Third run: virtax 0.1.30
+
+Run on 1 Jan 2027 (UTC) on the same cluster, after upgrading it from virtax 0.1.27 to 0.1.30: [upgrade-0.1.30.txt](evidence/upgrade-0.1.30.txt).
+
+**Before the fix, 3 of 4 `TestReal` runs failed**, each at the first canary check (v2.2 in runs 1 and 2, v2.1 in run 4):
+
+```
+VIRTAX_CANARY: FAILED: check 1: tunnel to mch_6b911d49bfbf2b752f02:8080: rpc error: code = NotFound desc = nothing listens there inside the machine
+```
+
+The fault was in the plugin. virtax reports a machine as running before the app in it has opened its port, and the canary made its first check without waiting for the app, so a good version could fail. Run 3 passed, probably because the app was up in time. Logs: [1](evidence/integration-run-0.1.30-try1.log), [2](evidence/integration-run-0.1.30-try2.log), [3](evidence/integration-run-0.1.30-try3.log), [4](evidence/integration-run-0.1.30-try4.log).
+
+The fix (`05da564`) makes `VIRTAX_CANARY` and `VIRTAX_PROMOTE` wait until something in the machine listens on the app's port before they route a port to it. **After the fix, 6 of 6 runs passed**, 74 to 75 s each: [integration-run-0.1.30-fixed.log](evidence/integration-run-0.1.30-fixed.log).
+
+The plugin with the fix then ran five deployments through PipeCD. Stage logs: [pipecd-stage-logs-0.1.30.txt](evidence/pipecd-stage-logs-0.1.30.txt). State at the end: [vx-final-state-0.1.30.txt](evidence/vx-final-state-0.1.30.txt).
+
+| Deployment | Result |
+| - | - |
+| 642a1e2b, v2.4 | The dress rehearsal failed: `GET /receipts answered 500`. The main port never moved, v2.2 kept serving, and nothing of the rehearsal was left. |
+| d83a4e9c, `VIRTAX_RESTORE` to v2.2 | Started from a point captured on virtax 0.1.27, in 677 ms. |
+| 33f5d0bf, v2.3 | Passed every stage (11 canary checks, 0 of 110 requests failed), and was approved. |
+| 6d3d9454, `VIRTAX_RESTORE` to v2.2 | Started from the point captured before v2.3, on 0.1.30, in 475 ms. |
+| 0b2d1b3d, v2.2 | The release pipeline put back. Passed every stage and was approved; v2.2 is live. |
+
+**A point captured on 0.1.27 starts on 0.1.30.** The restored machine answered `PayLane v2.2, ledger schema 2, 6 payments`, and its uptime was 866 s when it was 68 s old, so it carried on from the memory in the point and did not boot again. This was tried with one point.
+
+Both restores took longer than the 272 ms of the second run. The cause was not looked into. In the six `TestReal` runs, restoring the point and routing the main port took 166 to 210 ms.
+
+The stage log does not say how long the new wait took. v2.5 (the error-rate canary) was not released again in this run. `VIRTAX_ROLLBACK` ran through PipeCD only for v2.4, where the main port had not moved; `TestReal` covers the rollback after promote.
+
+- ![i v2.4](evidence/screenshots/i-0.1.30-v2.4-dress-rehearsal-failed.png) v2.4: the dress rehearsal failing on `/receipts`.
+- ![i v2.4 rollback](evidence/screenshots/i-0.1.30-v2.4-rollback.png) Its rollback stage: the main port never moved.
+- ![i restore 0.1.27](evidence/screenshots/i-0.1.30-restore-point-from-0.1.27.png) The restore from the 0.1.27 point.
+- ![i canary](evidence/screenshots/i-0.1.30-v2.3-canary.png) v2.3: the canary passing.
+- ![i promote](evidence/screenshots/i-0.1.30-v2.3-promote.png) v2.3: promote.
+- ![i approved](evidence/screenshots/i-0.1.30-v2.3-approved.png) v2.3: approved by admin.
+- ![i restore](evidence/screenshots/i-0.1.30-restore-v2.2.png) The restore from v2.3 back to v2.2.
+- ![i v2.2](evidence/screenshots/i-0.1.30-v2.2-approved.png) The release pipeline put back, v2.2 approved.
+- ![i deployments](evidence/screenshots/i-0.1.30-deployments.png) The five deployments of this run, above those of 30 Dec.
+- ![i apps](evidence/screenshots/i-0.1.30-applications.png) paylane at the end: running commit 2ec40d4 (v2.2).
+
 ## The new rehearsal on the real cluster
 
 Checked on the cluster with `vx` and the integration test:
