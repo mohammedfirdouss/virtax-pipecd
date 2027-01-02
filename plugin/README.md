@@ -1,5 +1,7 @@
 # virtax plugin for PipeCD (pipedv1)
 
+How the plugin works, stage by stage. For an overview, the results and every config field, see the [main README](../README.md).
+
 Releases apps that run as virtax microVMs. Before the new version gets traffic, it can be rehearsed: booted from its own image against a copy of production's data, sealed off from the network. Then it is checked as a canary. Rollback starts a machine from a point captured before the release, and the last few of those points are kept so an earlier release can be brought back.
 
 ## Stages

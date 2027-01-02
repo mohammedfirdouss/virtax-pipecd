@@ -17,13 +17,20 @@ Built for the [virtax holiday hackathon](https://virtax.dev/hackathon/) (21 Dec 
 
 *A real deployment in PipeCD. The rehearsal ran v2's migration on a copy of production data, the migration failed on old rows, and the release stopped before any user traffic moved.*
 
+Terms used below:
+
+- **Point**: a virtax snapshot of a machine's memory and disks.
+- **Worker**: a host in a virtax cluster that runs the machines.
+- **piped**: the PipeCD agent. It watches the app's Git repository and runs each deployment.
+- **Main port** and **canary port**: the public virtax ports for the live version and for the version being checked.
+
 ## The problem
 
 A release can pass every test and still break in production, because production data is not test data. A migration that works on fixtures can fail on rows written years ago.
 
 The usual fix is a staging copy of the database. Staging copies are slow to make, go stale, and are rarely identical to production.
 
-virtax can capture a running machine as a **point** (a snapshot of its memory and disks) in milliseconds, and copy its disks just as fast. This plugin uses that to test every release against a fresh copy of production data, taken seconds before the release.
+virtax can capture a running machine as a point in milliseconds, and copy its disks just as fast. This plugin uses that to test every release against a fresh copy of production data, taken seconds before the release.
 
 ## How a release works
 
@@ -67,7 +74,7 @@ PipeCD deploys it like any other commit, and Git and the PipeCD UI both show the
 
 ## Results on a real cluster
 
-All six stages ran through PipeCD on a real virtax 0.1.27 cluster on 30 Dec 2026, including the dress rehearsal (`rehearse.smoke`), the error-rate canary (`canary.errorRate`) and `VIRTAX_RESTORE`. They ran again on virtax 0.1.30 on 1 Jan 2027, without the v2.5 release ([third run](docs/evidence.md#third-run-virtax-0130)). The demo app was **PayLane**, a small payment ledger that keeps its data on a separate disk ([`demo/paylane`](demo/paylane)).
+All six stages ran through PipeCD on a real virtax 0.1.27 cluster on 30 Dec 2026, including the dress rehearsal (`rehearse.smoke`), the error-rate canary (`canary.errorRate`) and `VIRTAX_RESTORE`. That was two runs on the same day, and the table below covers both. The stages ran again on virtax 0.1.30 on 1 Jan 2027, without the v2.5 release ([third run](docs/evidence.md#third-run-virtax-0130)). The demo app was **PayLane**, a small payment ledger that keeps its data on a separate disk ([`demo/paylane`](demo/paylane)).
 
 | Release | What happened |
 | --- | --- |
@@ -104,9 +111,11 @@ All screenshots are from the real cluster, taken in the PipeCD UI.
 
 ### On two workers
 
-On 1 Jan 2027 the plugin ran on a virtax 0.1.30 cluster with two workers, so that a release could be captured on one worker and started on the other. Eight PipeCD deployments ran there, with each step's worker chosen by hand.
+On 1 Jan 2027 the plugin ran on a virtax 0.1.30 cluster with two workers, so that a release could be captured on one worker and started on the other. Eight PipeCD deployments ran there.
 
-| Step | From | To | Time |
+The plugin does not choose workers: virtax places each new machine. For this test, we limited which worker could take new machines before each step, to make sure points crossed between the two.
+
+| Step | Captured on | Started on | Time |
 | --- | --- | --- | --- |
 | Release v2.2: rehearse, canary, promote | worker-0 | worker-1 | 14 s for the rehearsal |
 | Roll v2.3 back to v2.2 from its point | worker-1 | worker-0 | **1.112 s** |
@@ -132,7 +141,7 @@ Details, and what this run does not show: [fourth run](docs/evidence.md#fourth-r
 ### Requirements
 
 - Go 1.27.4 or later
-- A virtax cluster and an API key (`vx key create`). See the [virtax quickstart](https://docs.virtax.dev/quickstart).
+- A virtax cluster and an API key (`vx key create`). One server is enough: Linux with KVM and kernel 6.17 or later. See the [virtax quickstart](https://docs.virtax.dev/quickstart). This plugin was tested on x86-64, with virtax 0.1.27 and 0.1.30.
 - A PipeCD v1 control plane and piped (tested with v0.57.0)
 
 ### Build and test
@@ -370,7 +379,7 @@ The client is a direct mapping of the RPCs, so the [virtax API reference](https:
 
 ## What was built during the hackathon
 
-Everything in this repository was written between 29 December 2026 and 1 January 2027. `git log` shows each step.
+Everything in this repository was written during the hackathon. The first commit is from 30 December 2026, and `git log` shows each step.
 
 - A Go client for the virtax API, with generated code for all 21 control services
 - The six-stage pipedv1 plugin, including the rehearsal on a copy of production data
