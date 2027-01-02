@@ -1,6 +1,15 @@
 # Evidence: the plugin running through PipeCD on a real virtax cluster
 
-Run on 30 Dec 2026 (times in stage logs are CET, +01:00; `vx` captures are UTC).
+The plugin was run on real clusters four times:
+
+| Run | Date | Cluster | What it covers |
+| - | - | - | - |
+| [First](#scenarios-through-pipecd) | 30 Dec 2026 | virtax 0.1.27, one node | v1 to v2.3: failed rehearsal, memory canary, promote, rollback |
+| [Second](#second-run-dress-rehearsal-error-rate-canary-and-restore) | 30 Dec 2026 | The same | v2.3 to v2.5 and a restore: dress rehearsal, error-rate canary |
+| [Third](#third-run-virtax-0130) | 1 Jan 2027 | The same, upgraded to virtax 0.1.30 | A bug found and fixed, then five deployments |
+| [Fourth](#fourth-run-two-workers) | 1 Jan 2027 | virtax 0.1.30, two workers | Points captured on one worker and started on the other |
+
+The setup, numbers and scenarios (a) to (e) below are from the first run, except where a row or section says otherwise. Its stage log times are CET (+01:00), and its `vx` captures are UTC.
 
 ## Setup
 
@@ -248,7 +257,7 @@ Run on 1 Jan 2027 (UTC) on a new virtax 0.1.30 cluster with two workers. The aim
 - **Hosts**: three virtual machines on one physical host. `vx2-ctl` (2 vCPU, 6 GiB) runs the control node, the ingress node, the pool store, the image registry and PipeCD. `vx2-w0` and `vx2-w1` (3 vCPU, 11 GiB each) run `worker-0` and `worker-1`. The sizes were read from the host's QEMU processes.
 - **Shared storage**: one S3-compatible store (versitygw) on `vx2-ctl`, as a single copy.
 - **Files**: [`scripts/two-workers/`](../scripts/two-workers).
-- **Placement was forced.** Before each step, `vx node exclude` or `include` set which worker could take new machines. The marks in the machine lists say when.
+- **Placement was forced.** The plugin does not choose workers; virtax places each machine. To make points cross between workers, before each step `vx node exclude` or `include` set which worker could take new machines. The marks in the machine lists say when.
 - **Plugin**: built from `a7c55b0` for the first six deployments, and from `2c52726` for the last two.
 
 Logs: [stage logs](evidence/pipecd-stage-logs-two-workers.txt), [machine, point, disk, port and node lists](evidence/vx-machine-lists-two-workers.txt) on every change, [nodes, hand tests, state at the end and client requests](evidence/two-workers-nodes.txt), [test runs](evidence/integration-run-two-workers.log). Log times are UTC; the PipeCD screenshots show +01:00.
@@ -320,9 +329,9 @@ The times include the `vx` calls. Both copies carried on from the captured memor
 - **The wait for a held disk.** The plugin retries when virtax says a worker has not let go of a disk yet. No log of this run shows that happening, so only the unit tests cover it.
 - **v2.1 and v2.5 through PipeCD.** Neither was released in this run. `TestReal` covers v2.1's memory limit.
 
-## The new rehearsal on the real cluster
+## Checks of the rehearsal on the first cluster
 
-Checked on the cluster with `vx` and the integration test:
+Checked on 30 Dec 2026, on the single-node cluster, with `vx` and the integration test:
 
 1. **A blank disk is a usable filesystem.** `Disk/Create` gives an ext4 filesystem; with `mount_at` it is mounted at boot (`/dev/vdb /var/lib/paylane ext4 rw`), writable, holding only `lost+found`. The first deployment uses one.
 2. **Command override.** Works, but virtax appends the image's CMD to a `command` given without `args`: the rehearsal machine ran `sleep 1000000000 paylane serve`, busybox `sleep` exited 1 and the machine stopped, so exec failed with "init in the machine does not answer". Fixed in `3ce8bb3` (command `sleep`, args `1000000000`).
@@ -336,7 +345,7 @@ Also found and fixed on the real cluster:
 - **Copies missed recent writes** (`3ce8bb3`). A point's disks hold only what the guest has written out; a copy of the data disk used without the point's memory missed writes still in the page cache (the first `TestReal` rehearsal saw an empty ledger). The plugin now runs `sync` in the machine before every capture.
 - **Rehearsal took 10 s longer than needed** (`ff079eb`). Stopping the idle `sleep` waited out virtax's grace period; it now stops with KILL (stop time 10.1 s → 0.13 s, measured with `vx machine stop` + `vx machine wait stopped`).
 
-The PipeCD run above used the plugin before `ff079eb`, so its rehearsal logs show the 10 s stop. `TestReal` after it: [integration-run-before-dress.log](evidence/integration-run-before-dress.log).
+The first PipeCD run used the plugin before `ff079eb`, so its rehearsal logs show the 10 s stop. `TestReal` after it: [integration-run-before-dress.log](evidence/integration-run-before-dress.log).
 
 ## Notes
 

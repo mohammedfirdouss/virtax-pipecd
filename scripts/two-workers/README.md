@@ -12,6 +12,8 @@ A cluster with this layout ran on 1 Jan 2027, with the three hosts as virtual ma
 | `INGRESS_IP` | The ingress node. Every virtax node takes TCP 7401 and 7402 at its own address, so it can't share `CTL_IP`. The dry run accepts a file where they share one; `up` then refuses it before it changes a host. |
 | `PORTS_IP` | The apps' public ports. virtax lets no machine reach a node's own address, so with the ports on `CTL_IP` a machine can't reach an app through its public port. Clients outside the cluster can, which hides the fault. |
 
+The commands below use the SSH names of our hosts (`vx2-ctl.boxd`, `vx2-w0.boxd`, `vx2-w1.boxd`). Use your own in their place. Run them from this directory.
+
 1. Check each host: `ssh vx2-w0.boxd 'bash -s worker' < host-check.sh`, the same for `vx2-w1`, and `bash -s control` for `vx2-ctl`.
 2. Add the other two addresses on `vx2-ctl`, with the prefix length of the first: `sudo ip addr add INGRESS_IP/PREFIX dev CARD`, and the same for `PORTS_IP`. To keep them after a reboot, put them in the host's netplan files instead.
 3. Check the network: `CTL_IP=... INGRESS_IP=... W0_IP=... W1_IP=... ./network-check.sh`. No line may say `FAIL`. The hosts need `python3`. It does not check `PORTS_IP`.
